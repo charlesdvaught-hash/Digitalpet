@@ -3,6 +3,7 @@ import test from 'node:test';
 import { OrganoidBrain } from '../src/engine/organoidBrain.ts';
 import { PlaypenWorld } from '../src/engine/playpenWorld.ts';
 import { YardInput } from '../src/game/yardInput.ts';
+import { practiceWarnings, probeBriar } from './briarTrials.ts';
 
 function memory(world) {
   return world.brain.serialize().briarAversion;
@@ -88,20 +89,6 @@ test('a brush teaches once, while a carry and frozen learning teach nothing', ()
 
 // Probe identical brains after reload. Remove just the learned association from
 // the control so pose, experience, synapses and random draws match within pairs.
-function probe(saved, seed, offset) {
-  const brain = OrganoidBrain.deserialize(saved, seed);
-  const world = new PlaypenWorld({ seed, brain });
-  Object.assign(world.creature, { x: 130, y: 120, heading: 0 });
-  Object.assign(world.ball, { x: 250, y: 120, lastThrownTick: 0 });
-  world.placeBriar(188, 120 + offset);
-  for (let tick = 0; tick < 150; tick++) {
-    world.step(false);
-    if (world.briar.status === 'brushed') return 'brushed';
-    if (world.creature.x > 210) return 'passed';
-  }
-  return 'timeout';
-}
-
 for (const creatureType of ['bug', 'fairy', 'squid']) {
   test(`${creatureType} avoids more briars after warnings on both sides`, () => {
     const control = { brushed: 0, passed: 0, timeout: 0 };
@@ -109,19 +96,13 @@ for (const creatureType of ['bug', 'fairy', 'squid']) {
     for (let seed = 1; seed <= 24; seed++) {
       const brain = new OrganoidBrain(240, { creatureType }, seed);
       const world = new PlaypenWorld({ seed, brain });
-      for (const side of [-1, 1]) {
-        const { x, y } = world.creature;
-        world.creature.heading = 0;
-        world.placeBriar(x + 40, y + side * 16);
-        world.step();
-        world.warnBriar();
-      }
+      practiceWarnings(world);
       const saved = brain.serialize();
       const reset = { ...saved, briarAversion: undefined };
       for (const offset of [-12, -8, -5, 0, 5, 8, 12]) {
         const trialSeed = 500 + seed * 30 + offset;
-        control[probe(reset, trialSeed, offset)]++;
-        trained[probe(saved, trialSeed, offset)]++;
+        control[probeBriar(reset, trialSeed, offset).outcome]++;
+        trained[probeBriar(saved, trialSeed, offset).outcome]++;
       }
     }
     console.log(creatureType, { control, trained });

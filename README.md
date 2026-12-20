@@ -9,6 +9,7 @@ Use Node.js 24 and npm (verified with npm 11 on Windows). From the repository ro
 - `npm run lint` checks TypeScript.
 - `npm run build` creates the production bundle in `dist/`. Use `npm run preview` to serve it locally.
 - `npx tsx scripts/test_fetch_emergence.ts` runs the headless fetch experiment. It reports training outcomes across sessions.
+- `npm run simulate` screens 12 pets for capability, learning, coaching timing and route variety. See [batch simulation](docs/simulation.md) for larger runs and seed replay.
 
 Saves and the companion roster live in this browser's local storage. Export a companion through the Meadow Journal before changing devices or clearing site data.
 

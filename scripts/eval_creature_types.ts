@@ -30,12 +30,29 @@ function checkDaleIntegrity(world: PlaypenWorld): number {
   return violations;
 }
 
-function runThrows(
+export type Feedback = 'praise' | 'snack' | 'mat';
+
+export function giveFeedback(world: PlaypenWorld, action: Feedback) {
+  if (action === 'praise') world.praise();
+  else if (action === 'snack') world.tossTreat(world.creature.x, world.creature.y);
+  else {
+    const { x, y } = world.trainerFeet;
+    world.tossTreat(x, y > PEN_BOUNDS.bottom - 20 ? y - 14 : y);
+  }
+}
+
+export function runThrows(
   world: PlaypenWorld,
   mode: 'unrewarded' | 'stage1_approach_pickup' | 'stage2_carry' | 'stage3_full_fetch',
   throwsList: Array<{ tx: number; ty: number }>,
-  learningEnabled = true
+  learningEnabled = true,
+  record?: Feedback[]
 ): EvalSessionResult {
+  function reward(action: Feedback) {
+    record?.push(action);
+    giveFeedback(world, action);
+  }
+
   let pickups = 0;
   let fetchesCompleted = 0;
   let totalFetchTicks = 0;
@@ -76,7 +93,7 @@ function runThrows(
         afterBallDist < 85 &&
         k % 90 === 15
       ) {
-        world.praise();
+        reward('praise');
       }
 
       if (!beforeHolding && world.creature.holdingBall && !sawPickup) {
@@ -84,18 +101,18 @@ function runThrows(
         pickups++;
         startFeetDist = afterFeetDist;
         if (mode === 'stage1_approach_pickup') {
-          world.tossTreat(world.creature.x, world.creature.y);
+          reward('snack');
         } else if (mode === 'stage2_carry') {
-          world.praise();
+          reward('praise');
         }
       }
 
       if (world.creature.holdingBall && !sawCarry && startFeetDist - afterFeetDist > 14) {
         sawCarry = true;
         if (mode === 'stage2_carry') {
-          world.tossTreat(world.creature.x, world.creature.y);
+          reward('snack');
         } else if (mode === 'stage3_full_fetch') {
-          world.praise();
+          reward('praise');
         }
       }
 
@@ -104,7 +121,7 @@ function runThrows(
         fetchesCompleted++;
         totalFetchTicks += k + 1;
         if (mode === 'stage2_carry' || mode === 'stage3_full_fetch') {
-          world.tossTreat(world.trainerFeet.x, feetY);
+          reward('mat');
         }
         for (let r = 0; r < 40; r++) world.step(learningEnabled);
         break;
@@ -147,7 +164,7 @@ function makeThrowsForMap(
   return list;
 }
 
-function makeStandardThrows(count: number, seedOffset: number): Array<{ tx: number; ty: number }> {
+export function makeStandardThrows(count: number, seedOffset: number): Array<{ tx: number; ty: number }> {
   const list: Array<{ tx: number; ty: number }> = [];
   for (let t = 0; t < count; t++) {
     const side = t % 2 === 0 ? 1 : -1;
@@ -285,4 +302,4 @@ function main() {
   console.log('\nALL CREATURE TYPES PASSED BENCH DIODE & RELOCATED MAP-INVARIANCE EVALUATION!');
 }
 
-main();
+if (import.meta.main) main();
