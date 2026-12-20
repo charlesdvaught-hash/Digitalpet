@@ -72,6 +72,7 @@ export interface GrassTuft {
 
 export interface TreatItem {
   tossedAt: number;
+  throwTick: number;
   id: number;
   x: number;
   y: number;
@@ -488,6 +489,7 @@ export class PlaypenWorld {
 
     this.treats.push({
       tossedAt: this.tick,
+      throwTick: this.ball.lastThrownTick,
       id: this.nextTreatId++,
       x: startX,
       y: startY,
@@ -509,7 +511,9 @@ export class PlaypenWorld {
     const res = this.shaper.receiveReward(
       this.tick,
       0.65,
-      this.tick - this.ball.lastThrownTick < 900 || this.creature.holdingBall
+      this.tick - this.ball.lastThrownTick < 900 || this.creature.holdingBall,
+      this.tick,
+      this.ball.lastThrownTick
     );
 
     this.setEmote('happy', 65);
@@ -603,7 +607,7 @@ export class PlaypenWorld {
   petCreature(): void {
     this.brain.applyReward(0.25);
     this.brain.restRecover(0.05, 0.08);
-    this.shaper.receiveReward(this.tick, 0.25, false);
+    this.shaper.receiveReward(this.tick, 0.25, false, this.tick, this.ball.lastThrownTick);
     this.creature.petGlowTimer = 45;
     this.creature.animState = 'wobble';
     this.creature.animTimer = 32;
@@ -735,7 +739,8 @@ export class PlaypenWorld {
           this.tick,
           1.0,
           this.tick - this.ball.lastThrownTick < 900 || this.creature.holdingBall,
-          tr.tossedAt
+          tr.tossedAt,
+          tr.throwTick
         );
         this.setEmote('love', 80);
         this.creature.animState = 'dance';

@@ -86,7 +86,7 @@ export class EpisodeShaper {
   recentThrowRewarded = 0;
 
   beginThrow(): void {
-    this.events = [];
+    // Keep the bounded event history for treats still in flight.
     this.lastEventTick = {};
   }
 
@@ -141,14 +141,16 @@ export class EpisodeShaper {
     currentTick: number,
     intensity: number, // e.g., 0.55 for Praise, 1.0 for Treat, 0.25 for Pet
     isBallPlayContext: boolean,
-    cueTick = currentTick
+    cueTick = currentTick,
+    throwTick = -Infinity
   ): { credited: EpisodeMilestone[]; progressHighlight: EpisodeMilestone | null } {
     this.rewardCount++;
     // Match the player's gesture to a recent move. A tossed snack can land
     // later, but it cannot teach something the pet did after the toss.
     const windowTicks = 36;
     const recent = this.events.filter(
-      (e) => e.tick <= cueTick && cueTick - e.tick <= windowTicks && e.type !== 'DROP_FAR'
+      (e) => e.tick > throwTick && e.tick <= cueTick &&
+        cueTick - e.tick <= windowTicks && e.type !== 'DROP_FAR'
     );
 
     if (recent.length === 0) {
