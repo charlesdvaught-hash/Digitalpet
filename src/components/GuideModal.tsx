@@ -37,8 +37,8 @@ export function GuideModal({ onClose }: GuideModalProps) {
             <strong className="text-[#ffd64d]">Shape Through Play:</strong> Your companion explores
             on its own—rustling grass, chasing butterflies, or resting in sun and shade. Tap{' '}
             <span className="font-pixel text-xs">Praise</span> or toss a{' '}
-            <span className="font-pixel text-xs">Treat</span> right after a good move to lock in
-            its personal style, or tap <span className="font-pixel text-xs">Discourage</span> if it
+            <span className="font-pixel text-xs">Treat</span> within about half a second of a
+            pickup, carry or return. Each move earns credit once. Tap <span className="font-pixel text-xs">Discourage</span> if it
             gets stuck.
           </p>
           <p>
@@ -47,7 +47,8 @@ export function GuideModal({ onClose }: GuideModalProps) {
           </p>
           <p>
             <strong className="text-[#ffd64d]">Briars</strong> · Tap the grass to plant or move
-            a thorny patch. Time slows briefly on approach. Tap Warn or wait. Warnings and brushes
+            a thorny patch. When time slows and yellow marks appear, tap Warn. Earlier warnings
+            teach less. Warnings and brushes
             help your pet recognize danger. Move the patch and watch quietly, or throw a ball
             past it. Clear removes the thorns. Your pet remembers the lesson.
           </p>

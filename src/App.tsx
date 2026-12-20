@@ -26,6 +26,8 @@ type ScreenState = 'TITLE_MENU' | 'PLAYING';
 const briarHints: Record<BriarStatus, string> = {
   absent: 'Tap the grass ahead of your pet to plant briars.',
   waiting: 'Warn as your pet approaches, or watch quietly.',
+  distant: 'Wait for the yellow marks. A distant warning teaches less.',
+  early: 'That was early. Try waiting a little longer next time.',
   near: 'Briars ahead! Warn now or let your pet choose.',
   warned: 'Warning given. Watch which way your pet turns.',
   brushed: 'Ouch! Your pet brushed the thorns. Try a new spot.',
@@ -252,7 +254,7 @@ export default function App() {
       else if (e.key === '2') setActiveTool('hand');
       else if (e.key === '3' || e.key === ' ') {
         e.preventDefault();
-        handlePraise();
+        if (!e.repeat) handlePraise();
       } else if (e.key === '4') setActiveTool('treat');
       else if (e.key === '5') handleToggleRest();
       else if (e.key === '6') handleDiscourage();
@@ -379,7 +381,7 @@ export default function App() {
           <span className="flex-1 px-1" aria-live="polite">{briarHints[briarStatus]}</span>
           <button
             type="button"
-            disabled={briarStatus !== 'near'}
+            disabled={briarStatus !== 'near' && briarStatus !== 'distant'}
             className="font-pixel text-xs min-h-11 rounded-lg px-3 bg-[#ffd64d] text-[#181221] disabled:bg-[#534562] disabled:text-[#d7cde8] enabled:cursor-pointer"
             onClick={() => worldRef.current?.warnBriar()}
           >

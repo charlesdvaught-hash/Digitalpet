@@ -21,6 +21,8 @@ These are prompts for playtesting. Iterate on one interaction at a time.
 
 ## Brain capacity and DigitalOrganoid
 
+Player skill should affect what each pet learns. Run `npm run simulate -- --count 12 --trials 12 --strict` before and after changing reward credit. Look for an advantage from timely coaching over both unrewarded practice and the same actions spent early. A premature reward can still catch a good move from the previous throw. Inspect individual misses and timing flags before changing the floors. [Batch simulation and replay](docs/simulation.md)
+
 Start with 240 neurons. Compare matching seeds across bug, fairy and squid, then repeat on fresh layouts after reload. Test with learning disabled, cues mirrored and memories reset. Measure contacts, continued movement, fetch retention and variation within each starter.
 
 DigitalOrganoid found that food counts could increase without reliable steering. Borrow its controlled left/right probes and keep Python sweeps offline. The two projects use different motor and sensor layouts. Transfer experiments and small input fixtures before considering trained weights. [Experiment notes](https://github.com/charlesdvaught-hash/DigitalOrganoid/blob/969dcd6ce8e7d3e6859d1493538dc22dbdd3020c/HANDOFF.md) · [Reference diagnostic](https://github.com/charlesdvaught-hash/DigitalOrganoid/blob/969dcd6ce8e7d3e6859d1493538dc22dbdd3020c/gpu_evolve.py#L1193)

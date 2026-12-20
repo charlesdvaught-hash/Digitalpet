@@ -71,6 +71,7 @@ export interface GrassTuft {
 }
 
 export interface TreatItem {
+  tossedAt: number;
   id: number;
   x: number;
   y: number;
@@ -178,7 +179,8 @@ const CREATURE_NAMES = ['Pip', 'Mochi', 'Bibble', 'Sprout', 'Chitin', 'Nibble', 
 
 export const BRIAR_RADIUS = 18;
 const BRIAR_RANGE = 84;
-export type BriarStatus = 'absent' | 'waiting' | 'near' | 'warned' | 'brushed';
+const WARNING_DISTANCE = 58;
+export type BriarStatus = 'absent' | 'waiting' | 'distant' | 'near' | 'early' | 'warned' | 'brushed';
 
 class BriarPatch {
   readonly cue = { left: 0, right: 0 };
@@ -216,10 +218,12 @@ class BriarPatch {
     const angle = Math.atan2(dy, dx) - pet.heading;
     const facing = Math.cos(angle);
     if (distance > BRIAR_RANGE || facing <= 0) {
-      if (this.status === 'near') this.status = 'waiting';
+      if (this.status === 'near' || this.status === 'distant') this.status = 'waiting';
       return;
     }
-    if (this.status === 'waiting') this.status = 'near';
+    if (this.status === 'waiting' || this.status === 'near' || this.status === 'distant') {
+      this.status = distance <= WARNING_DISTANCE ? 'near' : 'distant';
+    }
     const lateral = Math.sin(angle);
     const proximity = 1 - distance / (BRIAR_RANGE * 1.5);
     this.cue.left = proximity * Math.max(0, Math.min(1, facing - 2 * lateral));
@@ -243,11 +247,13 @@ export class PlaypenWorld {
 
   warnBriar(): void {
     const patch = this.briar;
-    if (!patch || patch.status !== 'near') return;
+    if (!patch || (patch.status !== 'near' && patch.status !== 'distant')) return;
     const cue = patch.sense(this.creature);
     if (!cue) return;
-    patch.status = 'warned';
-    this.brain.associateBriar(cue, 0.65);
+    const distance = Math.hypot(patch.x - this.creature.x, patch.y - this.creature.y);
+    const urgency = Math.min(1, (BRIAR_RANGE - distance) / (BRIAR_RANGE - WARNING_DISTANCE));
+    patch.status = urgency < 1 ? 'early' : 'warned';
+    this.brain.associateBriar(cue, 0.65 * urgency ** 2);
     this.setEmote('alert', 45);
     this.emitAudio('rustle');
   }
@@ -425,6 +431,7 @@ export class PlaypenWorld {
   }
 
   throwBall(targetX: number, targetY: number): void {
+    this.shaper.beginThrow();
     const clampedX = Math.max(PEN_BOUNDS.left + 12, Math.min(PEN_BOUNDS.right - 12, targetX));
     const clampedY = Math.max(PEN_BOUNDS.top + 12, Math.min(PEN_BOUNDS.bottom - 14, targetY));
 
@@ -480,6 +487,7 @@ export class PlaypenWorld {
     const frames = 22;
 
     this.treats.push({
+      tossedAt: this.tick,
       id: this.nextTreatId++,
       x: startX,
       y: startY,
@@ -726,7 +734,8 @@ export class PlaypenWorld {
         this.shaper.receiveReward(
           this.tick,
           1.0,
-          this.tick - this.ball.lastThrownTick < 900 || this.creature.holdingBall
+          this.tick - this.ball.lastThrownTick < 900 || this.creature.holdingBall,
+          tr.tossedAt
         );
         this.setEmote('love', 80);
         this.creature.animState = 'dance';
