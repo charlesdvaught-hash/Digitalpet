@@ -23,6 +23,15 @@ One new verb, **Hide**, turns four existing grass tufts into a second game. Fetc
 
 **Playtest decision.** Give five new players ten minutes with the game. After the first return, stay quiet. Try to get at least three to start another activity voluntarily and two to describe a specific habit they saw. On a return visit ask what they want to try next. If players miss the tuft, improve the invitation. If they find it but stop after one round, change the choices before adding rewards.
 
+## DigitalOrganoid as a training lab
+
+Both repositories have the same owner. Editing or forking DigitalOrganoid is an option. Start by adapting its paired scent sensors in TypeScript and keeping the first experiment in Digitalpet. The offline model uses six sensory pools and two drive motors. Little Wilds has separate ball, feet, grab and drop pathways, so a trained weight vector cannot be dropped into a pet save. [Embodied model and sensors](https://github.com/charlesdvaught-hash/DigitalOrganoid/blob/969dcd6ce8e7d3e6859d1493538dc22dbdd3020c/jules/organoid_simulator/creature_embodied.py#L167-L184)
+
+- **Sniff with two antennae.** Sample scent to the left and right of the pet's heading. Fade strength with distance and start the demonstration in range of both tufts. Mirror the setup to check turn direction because Canvas y increases downward. Give the player a readable signal by twitching the stronger antenna. Try the existing directional treat inputs during search first.
+- **Separate scent following from luck.** DigitalOrganoid found that higher food counts could coexist with weak directional steering. Compare first choices on mirrored layouts with normal scent, equal signals and swapped signals. Hold starting pose and help constant. A pet that walks faster may find more acorns by chance. Report the trained gain over its own baseline on fresh layouts, including timeouts. [Experiment notes](https://github.com/charlesdvaught-hash/DigitalOrganoid/blob/969dcd6ce8e7d3e6859d1493538dc22dbdd3020c/HANDOFF.md)
+- **Check the brain separately.** Digitalpet's `OrganoidBrain.benchDiode` probes ball and feet responses. Add a left/right scent probe on disposable brain copies. Compare before training, after search training and after another fetch session. If helpful, add the matching probe and seeded two-patch trials to DigitalOrganoid in a separate PR. Exchange small fixtures with heading, cue strength, expected turn and outcome. Run Python sweeps offline. [Reference diagnostic](https://github.com/charlesdvaught-hash/DigitalOrganoid/blob/969dcd6ce8e7d3e6859d1493538dc22dbdd3020c/gpu_evolve.py#L1193)
+- **When to fork.** Edit the shared research repo for reusable sensors and diagnostics. Consider a game-specific fork only if save-compatible network layouts or mobile constraints require a long-lived divergence. Keep rewards, episode credit and commercial content in Little Wilds.
+
 ## Ranked follow-ups
 
 | Priority | Experiment | Player choice and reason to return |
