@@ -33,3 +33,10 @@ test('a floor bounce leaves a stationary mark and effects stay out of saves', ()
   assert.equal('particles' in saved, false);
   assert.equal('bounce' in saved, false);
 });
+
+test('a simultaneous floor and fence impact uses the clamped position', () => {
+  const world = new PlaypenWorld({ seed: 17 });
+  Object.assign(world.ball, { x: 35, y: 33, vx: -4, vy: -3, z: 1, vz: -2 });
+  world.step();
+  assert.deepEqual(world.bounce, { x: world.ball.x, y: world.ball.y + 3, tick: 1 });
+});
