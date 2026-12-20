@@ -22,3 +22,11 @@ The 240-neuron brain, reward shaping, inheritance and version 1 saves already ru
 6. **Sandbox purchases.** Map one permanent cosmetic and one permanent upgrade (for example extra roster slots) to non-consumable store products. Fetch localized prices from the store. Verify transactions on a service, grant once per transaction and acknowledge or finish after durable delivery. Reconcile pending, cancelled, refunded and restored purchases on launch and provide a restore action. Test retries, reinstall and offline use. Preserve existing pets if capacity decreases. Decide on account linking before promising cross-store ownership.
 
 Review audience, privacy, asset and font licenses, and current store rules before public release. For the billing pilot use the platform sandbox guides for [StoreKit](https://developer.apple.com/documentation/storekit/in-app-purchase) and [Google Play Billing](https://developer.android.com/google/play/billing/integrate).
+
+## Reproduce the effects budget
+
+Run `node --import tsx --test scripts/*.test.mjs` with Node 24 for gesture, particle reuse, RNG and impact regressions. Start `npm run dev` and run `(await import('/scripts/bench_vfx.ts')).benchmark()` in the browser console.
+
+The benchmark draws a frozen 384 × 240 frame with 32 active particles and one bounce on a detached CPU-oriented canvas. Each pair compares background alone to background plus effects, alternating order. After 10 warmups it returns p95 across 100 pairs of 100-draw batches in milliseconds per draw. `addedMs` measures paired differences. Three runs on Windows with desktop Chrome 158 gave 0.120, 0.125 and 0.159 ms. This isolates drawing work. Profile simulation, compositing, saves and frame pacing together on phones in milestone 3.
+
+Stars and hearts are original 7 × 7 pixel maps cached in one 28 × 7 sheet. At capacity, new particles are skipped while the simulation still consumes its historical random draws. Keep new cosmetic variants renderer-side so equipping them preserves the pet's learning.

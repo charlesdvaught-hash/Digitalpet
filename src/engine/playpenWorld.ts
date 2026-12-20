@@ -81,7 +81,10 @@ export interface TreatItem {
   eaten: boolean;
 }
 
+export const MAX_PARTICLES = 32;
+
 export interface Particle {
+  kind: 'dot' | 'star' | 'heart';
   x: number;
   y: number;
   vx: number;
@@ -184,7 +187,11 @@ export class PlaypenWorld {
   creature: CreatureState;
   ball: BallState;
   treats: TreatItem[] = [];
-  particles: Particle[] = [];
+  readonly particles: Particle[] = [];
+  private readonly spareParticles = Array.from({ length: MAX_PARTICLES }, (): Particle => ({
+    kind: 'dot', x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 0, color: '', size: 1,
+  }));
+  readonly bounce = { x: 0, y: 0, tick: -100 };
   butterflies: ButterflyMote[];
   grassTufts: GrassTuft[];
 
@@ -287,20 +294,45 @@ export class PlaypenWorld {
     this.creature.emoteTimer = duration;
   }
 
-  private spawnParticles(x: number, y: number, color: string, count = 6, spread = 1.4): void {
+  private spawnParticles(
+    x: number, y: number, color: string, count: number, spread: number,
+    kind: Particle['kind'] = 'dot'
+  ): void {
     for (let i = 0; i < count; i++) {
+      // Existing worlds share this RNG with behavior. Keep all four draws even at capacity.
       const ang = this.rng() * Math.PI * 2;
       const spd = (0.3 + this.rng() * 0.9) * spread;
-      this.particles.push({
-        x,
-        y,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 0.6,
-        life: 18 + Math.floor(this.rng() * 14),
-        maxLife: 32,
-        color,
-        size: this.rng() < 0.4 ? 2 : 1,
-      });
+      const life = 18 + Math.floor(this.rng() * 14);
+      const size = this.rng() < 0.4 ? 2 : 1;
+      const p = this.spareParticles.pop();
+      if (!p) continue;
+      p.kind = kind;
+      p.x = x;
+      p.y = y;
+      if (kind === 'dot') {
+        p.vx = Math.cos(ang) * spd;
+        p.vy = Math.sin(ang) * spd - 0.6;
+      } else {
+        // Emit mirrored pairs in a fan, clear of the face and emote.
+        const side = i % 2 === 0 ? -1 : 1;
+        const pair = Math.floor(i / 2);
+        // Reward sprites follow the moving companion. Dots use world coordinates.
+        p.x = x - this.creature.x + side * 9;
+        p.y = y - this.creature.y;
+        if (kind === 'heart') {
+          p.vx = side * (0.3 + pair * 0.65);
+          p.vy = -1.9 + pair * 0.42 - spd * 0.15;
+        } else {
+          const offset = pair - 1.5;
+          p.vx = side * (1.55 - Math.abs(offset) * 0.45 + spd * 0.2);
+          p.vy = offset * 0.85 - 0.65;
+        }
+      }
+      p.life = life;
+      p.maxLife = life;
+      p.color = color;
+      p.size = size;
+      this.particles.push(p);
     }
   }
 
@@ -398,7 +430,7 @@ export class PlaypenWorld {
     );
 
     this.setEmote('happy', 65);
-    this.spawnParticles(this.creature.x, this.creature.y - 12, '#ffe066', 8, 1.3);
+    this.spawnParticles(this.creature.x, this.creature.y - 12, '#ffe066', 8, 1.3, 'star');
     if (this.creature.z === 0) {
       this.creature.vz = 1.65;
     }
@@ -491,7 +523,7 @@ export class PlaypenWorld {
     this.creature.animState = 'wobble';
     this.creature.animTimer = 32;
     this.setEmote('love', 60);
-    this.spawnParticles(this.creature.x, this.creature.y - 10, '#ff77a8', 6, 1.0);
+    this.spawnParticles(this.creature.x, this.creature.y - 10, '#ff77a8', 6, 1.0, 'heart');
     this.emitAudio('pet');
   }
 
@@ -623,7 +655,7 @@ export class PlaypenWorld {
         this.creature.animState = 'dance';
         this.creature.animTimer = 46;
         this.spawnParticles(tr.x, tr.y - 4, '#ff9f43', 10, 1.5);
-        this.spawnParticles(tr.x, tr.y - 4, '#ff77a8', 5, 1.1);
+        this.spawnParticles(tr.x, tr.y - 4, '#ff77a8', 5, 1.1, 'heart');
         this.creature.vz = 1.8;
         this.emitAudio('treat_eat');
       }
@@ -641,6 +673,9 @@ export class PlaypenWorld {
           this.ball.z = 0;
           if (Math.abs(this.ball.vz) > 0.55) {
             this.ball.vz = -this.ball.vz * 0.48;
+            this.bounce.x = this.ball.x;
+            this.bounce.y = this.ball.y + 3;
+            this.bounce.tick = this.tick;
             this.emitAudio('bounce');
           } else {
             this.ball.vz = 0;
@@ -1139,7 +1174,11 @@ export class PlaypenWorld {
       p.y += p.vy;
       p.vy += 0.04;
       p.life--;
-      if (p.life <= 0) this.particles.splice(i, 1);
+      if (p.life <= 0) {
+        this.particles[i] = this.particles[this.particles.length - 1];
+        this.particles.pop();
+        this.spareParticles.push(p);
+      }
     }
 
     return { completedFetchThisTick };

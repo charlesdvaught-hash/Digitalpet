@@ -11,6 +11,7 @@ import {
   type GrassTuft,
 } from '../engine/playpenWorld';
 import { CREATURE_PALETTES, SNES_PALETTE, type CreaturePalette } from './palette';
+import { PixelEffects } from './pixelEffects';
 
 export type ActiveTool = 'ball' | 'hand' | 'treat';
 
@@ -24,6 +25,7 @@ export interface RenderCursor {
 
 export class SnesPlaypenRenderer {
   private bgCanvas: HTMLCanvasElement | null = null;
+  private effects: PixelEffects | null = null;
 
   private ensureBackground(): HTMLCanvasElement {
     if (this.bgCanvas) return this.bgCanvas;
@@ -332,11 +334,8 @@ export class SnesPlaypenRenderer {
       this.drawButterfly(ctx, bf.x, bf.y, bf.phase, bf.color);
     }
 
-    // Particles
-    for (const p of world.particles) {
-      ctx.fillStyle = p.color;
-      ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
-    }
+    this.effects ??= new PixelEffects();
+    this.effects.draw(ctx, world);
 
     // Emote bubble above creature
     if (world.creature.emote !== 'none') {
