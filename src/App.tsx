@@ -3,6 +3,7 @@ import {
   PEN_WIDTH,
   PEN_HEIGHT,
   PlaypenWorld,
+  type BriarStatus,
   type SerializedWorld,
 } from './engine/playpenWorld';
 import { OrganoidBrain, type CreatureTypeId } from './engine/organoidBrain';
@@ -22,11 +23,20 @@ import { BreedRosterModal } from './components/BreedRosterModal';
 
 type ScreenState = 'TITLE_MENU' | 'PLAYING';
 
+const briarHints: Record<BriarStatus, string> = {
+  absent: 'Tap the grass ahead of your pet to plant briars.',
+  waiting: 'Warn as your pet approaches, or watch quietly.',
+  near: 'Briars ahead! Warn now or let your pet choose.',
+  warned: 'Warning given. Watch which way your pet turns.',
+  brushed: 'Ouch! Your pet brushed the thorns. Try a new spot.',
+};
+
 export default function App() {
   const [screen, setScreen] = useState<ScreenState>('TITLE_MENU');
   const [savedSummary, setSavedSummary] = useState<{ name: string; sessions: number } | null>(null);
   const [activeTool, setActiveTool] = useState<ActiveTool>('ball');
   const [resting, setResting] = useState(false);
+  const [briarStatus, setBriarStatus] = useState<BriarStatus>('absent');
   const [muted, setMuted] = useState(false);
   const [showJournal, setShowJournal] = useState(false);
   const [showBreedRoster, setShowBreedRoster] = useState(false);
@@ -72,6 +82,8 @@ export default function App() {
       rendererRef.current = new SnesPlaypenRenderer();
     }
     setBugName(world.name);
+    setBriarStatus('absent');
+    setActiveTool('ball');
     setResting(world.creature.resting);
     setScreen('PLAYING');
   }, [cancelGesture]);
@@ -154,7 +166,10 @@ export default function App() {
       if (world && canvas && renderer) {
         const dt = Math.max(0, Math.min(80, now - lastTime));
         lastTime = now;
-        accumulator += dt;
+        // Stretch the first 14 approach ticks to 1.4s for a touch decision.
+        // Keep physics and brain integration at their usual fixed step.
+        const coaching = world.briar?.status === 'near' && world.briar.coachingTicks <= 14;
+        accumulator += coaching ? dt / 6 : dt;
 
         let steps = 0;
         while (accumulator >= fixedDt && steps < 4) {
@@ -163,6 +178,8 @@ export default function App() {
           steps++;
           autosaveCounter++;
         }
+
+        if (world.briar) setBriarStatus(world.briar.status);
 
         // Sync audio events
         const audioEvents = world.consumeAudioEvents();
@@ -237,6 +254,7 @@ export default function App() {
       } else if (e.key === '4') setActiveTool('treat');
       else if (e.key === '5') handleToggleRest();
       else if (e.key === '6') handleDiscourage();
+      else if (e.key === '7') setActiveTool('briar');
     };
 
     window.addEventListener('keydown', onKeyDown);
@@ -353,6 +371,31 @@ export default function App() {
           onSaveAndExit={handleSaveAndExit}
         />
       </div>
+
+      {(activeTool === 'briar' || briarStatus !== 'absent') && (
+        <div className="flex w-full max-w-[852px] items-center gap-2 bg-[#2a2038] rounded-xl p-2 text-sm">
+          <span className="flex-1 px-1" aria-live="polite">{briarHints[briarStatus]}</span>
+          <button
+            type="button"
+            disabled={briarStatus !== 'near'}
+            className="font-pixel text-xs min-h-11 rounded-lg px-3 bg-[#ffd64d] text-[#181221] disabled:bg-[#534562] disabled:text-[#d7cde8] enabled:cursor-pointer"
+            onClick={() => worldRef.current?.warnBriar()}
+          >
+            Warn
+          </button>
+          <button
+            type="button"
+            className="min-h-11 rounded-lg px-3 bg-[#463658] cursor-pointer"
+            onClick={() => {
+              if (worldRef.current) worldRef.current.briar = null;
+              setBriarStatus('absent');
+              if (activeTool === 'briar') setActiveTool('ball');
+            }}
+          >
+            Clear
+          </button>
+        </div>
+      )}
 
       {/* Bottom Bench of Toys & Tools */}
       <ToolBench

@@ -40,6 +40,10 @@ export class YardInput {
   }
 
   private useTool(tool: ActiveTool, x: number, y: number, onPet: boolean): void {
+    if (tool === 'briar') {
+      if (!onPet) this.world.placeBriar(x, y);
+      return;
+    }
     if (tool === 'hand') {
       const pet = this.world.creature;
       if (onPet) this.world.petCreature();

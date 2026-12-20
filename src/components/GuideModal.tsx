@@ -46,11 +46,17 @@ export function GuideModal({ onClose }: GuideModalProps) {
             companion to pet it. With any tool, hold and drag to carry it around the yard.
           </p>
           <p>
+            <strong className="text-[#ffd64d]">Briars</strong> · Tap the grass to plant or move
+            a thorny patch. Time slows briefly on approach. Tap Warn or wait. Warnings and brushes
+            help your pet recognize danger. Move the patch and watch quietly, or throw a ball
+            past it. Clear removes the thorns. Your pet remembers the lesson.
+          </p>
+          <p>
             <strong className="text-[#ffd64d]">Keep &amp; Breed:</strong> Open the Heart button in
             the side menu to save raised companions and hatch a hybrid offspring.
           </p>
           <p className="text-xs text-[#b8adc9] pt-2 border-t border-[#3d3152]">
-            Shortcuts: 1 Ball · 2 Pet · 3 Praise · 4 Treat · 5 Nap · 6 Discourage · Space Praise
+            Shortcuts: 1 Ball · 2 Pet · 3 Praise · 4 Treat · 5 Nap · 6 Discourage · 7 Briars · Space Praise
           </p>
         </div>
       </div>

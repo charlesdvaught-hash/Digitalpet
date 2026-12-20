@@ -176,7 +176,83 @@ export interface SerializedWorld {
 
 const CREATURE_NAMES = ['Pip', 'Mochi', 'Bibble', 'Sprout', 'Chitin', 'Nibble', 'Bloop', 'Pebble'];
 
+export const BRIAR_RADIUS = 18;
+const BRIAR_RANGE = 84;
+export type BriarStatus = 'absent' | 'waiting' | 'near' | 'warned' | 'brushed';
+
+class BriarPatch {
+  readonly cue = { left: 0, right: 0 };
+  status: Exclude<BriarStatus, 'absent'> = 'waiting';
+  blocked = false;
+  coachingTicks = 0;
+
+  constructor(readonly x: number, readonly y: number) {}
+
+  // A carry into the patch must never count as the pet's own contact.
+  interrupt(pet: CreatureState): void {
+    this.status = 'waiting';
+    this.coachingTicks = 0;
+    this.blocked = Math.hypot(this.x - pet.x, this.y - pet.y) <= BRIAR_RADIUS;
+  }
+
+  sense(pet: CreatureState) {
+    if (pet.grabbedByHand || pet.resting) {
+      this.interrupt(pet);
+      return;
+    }
+    const dx = this.x - pet.x;
+    const dy = this.y - pet.y;
+    const distance = Math.hypot(dx, dy);
+    if (this.blocked) {
+      if (distance > BRIAR_RADIUS + 6) this.blocked = false;
+      return;
+    }
+    // Require a clear exit before accepting a second warning or brush.
+    if (distance > BRIAR_RANGE + 8) {
+      this.status = 'waiting';
+      this.coachingTicks = 0;
+    }
+    if (this.status === 'brushed') return;
+
+    const angle = Math.atan2(dy, dx) - pet.heading;
+    const facing = Math.cos(angle);
+    if (distance > BRIAR_RANGE || facing <= 0) {
+      if (this.status === 'near') this.status = 'waiting';
+      return;
+    }
+    if (this.status === 'waiting') this.status = 'near';
+    const lateral = Math.sin(angle);
+    const proximity = 1 - distance / (BRIAR_RANGE * 1.5);
+    this.cue.left = proximity * Math.max(0, Math.min(1, facing - 2 * lateral));
+    this.cue.right = proximity * Math.max(0, Math.min(1, facing + 2 * lateral));
+    return this.cue;
+  }
+}
+
 export class PlaypenWorld {
+  briar: BriarPatch | null = null;
+
+  placeBriar(x: number, y: number): void {
+    const patch = new BriarPatch(
+      Math.max(PEN_BOUNDS.left + BRIAR_RADIUS, Math.min(PEN_BOUNDS.right - BRIAR_RADIUS, x)),
+      Math.max(PEN_BOUNDS.top + BRIAR_RADIUS, Math.min(PEN_BOUNDS.bottom - BRIAR_RADIUS, y))
+    );
+    patch.interrupt(this.creature);
+    this.briar = patch;
+    this.emitAudio('rustle');
+  }
+
+  warnBriar(): void {
+    const patch = this.briar;
+    if (!patch || patch.status !== 'near') return;
+    const cue = patch.sense(this.creature);
+    if (!cue) return;
+    patch.status = 'warned';
+    this.brain.associateBriar(cue, 0.65);
+    this.setEmote('alert', 45);
+    this.emitAudio('rustle');
+  }
+
   name: string;
   sessionCount = 1;
   tick = 0;
@@ -472,6 +548,7 @@ export class PlaypenWorld {
   }
 
   startGrab(): void {
+    this.briar?.interrupt(this.creature);
     this.creature.grabbedByHand = true;
     this.creature.resting = false;
     this.creature.animState = 'carried';
@@ -508,6 +585,7 @@ export class PlaypenWorld {
 
   endGrab(): void {
     if (!this.creature.grabbedByHand) return;
+    this.briar?.interrupt(this.creature);
     this.creature.grabbedByHand = false;
     this.creature.animState = 'idle';
     this.creature.animTimer = 0;
@@ -890,8 +968,11 @@ export class PlaypenWorld {
     });
     this.brain.setMotorBias(motorBias);
 
+    const briarCue = this.briar?.sense(this.creature);
+    if (this.briar?.status === 'near') this.briar.coachingTicks++;
     const motor = this.brain.step(
       {
+        briar: briarCue,
         ballLeft: ballAngleDiff < -0.06 ? ballVis * Math.min(1, 0.3 + Math.abs(ballAngleDiff) * 0.9) : 0,
         ballRight: ballAngleDiff > 0.06 ? ballVis * Math.min(1, 0.3 + Math.abs(ballAngleDiff) * 0.9) : 0,
         ballNear: this.creature.holdingBall ? 0 : Math.max(treatNearBoost, 1 - ballDist / 70),
@@ -1089,6 +1170,16 @@ export class PlaypenWorld {
     // Keep creature inside pen fence
     this.creature.x = Math.max(PEN_BOUNDS.left + 8, Math.min(PEN_BOUNDS.right - 8, this.creature.x));
     this.creature.y = Math.max(PEN_BOUNDS.top + 8, Math.min(PEN_BOUNDS.bottom - 4, this.creature.y));
+
+    const patch = this.briar;
+    if (patch && !patch.blocked && patch.status !== 'brushed' &&
+        !this.creature.resting && !this.creature.grabbedByHand &&
+        Math.hypot(this.creature.x - patch.x, this.creature.y - patch.y) <= BRIAR_RADIUS) {
+      patch.status = 'brushed';
+      if (learningEnabled && briarCue) this.brain.associateBriar(briarCue, 0.35);
+      this.setEmote('grumpy', 50);
+      this.emitAudio('rustle');
+    }
 
     const newBallDist = Math.hypot(this.ball.x - this.creature.x, this.ball.y - this.creature.y);
     const newFeetDist = Math.hypot(
