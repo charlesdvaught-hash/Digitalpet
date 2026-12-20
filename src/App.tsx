@@ -246,6 +246,7 @@ export default function App() {
     if (screen !== 'PLAYING' || showJournal || showBreedRoster || showGuide) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === ' ' && e.target instanceof HTMLButtonElement) return;
       if (e.key === '1') setActiveTool('ball');
       else if (e.key === '2') setActiveTool('hand');
       else if (e.key === '3' || e.key === ' ') {
