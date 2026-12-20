@@ -764,8 +764,6 @@ export class PlaypenWorld {
           this.ball.z = 0;
           if (Math.abs(this.ball.vz) > 0.55) {
             this.ball.vz = -this.ball.vz * 0.48;
-            this.bounce.x = this.ball.x;
-            this.bounce.y = this.ball.y + 3;
             this.bounce.tick = this.tick;
             this.emitAudio('bounce');
           } else {
@@ -795,6 +793,11 @@ export class PlaypenWorld {
       } else if (this.ball.y > PEN_BOUNDS.bottom - 6) {
         this.ball.y = PEN_BOUNDS.bottom - 6;
         this.ball.vy = -Math.abs(this.ball.vy) * 0.7;
+      }
+
+      if (this.bounce.tick === this.tick) {
+        this.bounce.x = this.ball.x;
+        this.bounce.y = this.ball.y + 3;
       }
     }
 
