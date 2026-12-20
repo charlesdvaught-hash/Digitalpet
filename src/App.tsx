@@ -246,7 +246,8 @@ export default function App() {
     if (screen !== 'PLAYING' || showJournal || showBreedRoster || showGuide) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === ' ' && e.target instanceof HTMLButtonElement) return;
+      // Only the lesson controls opt out of the yard's Space-to-praise shortcut.
+      if (e.key === ' ' && e.target instanceof HTMLElement && e.target.closest('[data-briar-controls]')) return;
       if (e.key === '1') setActiveTool('ball');
       else if (e.key === '2') setActiveTool('hand');
       else if (e.key === '3' || e.key === ' ') {
@@ -374,7 +375,7 @@ export default function App() {
       </div>
 
       {(activeTool === 'briar' || briarStatus !== 'absent') && (
-        <div className="flex w-full max-w-[852px] items-center gap-2 bg-[#2a2038] rounded-xl p-2 text-sm">
+        <div data-briar-controls className="flex w-full max-w-[852px] items-center gap-2 bg-[#2a2038] rounded-xl p-2 text-sm">
           <span className="flex-1 px-1" aria-live="polite">{briarHints[briarStatus]}</span>
           <button
             type="button"

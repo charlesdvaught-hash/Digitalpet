@@ -56,7 +56,8 @@ export function GuideModal({ onClose }: GuideModalProps) {
             the side menu to save raised companions and hatch a hybrid offspring.
           </p>
           <p className="text-xs text-[#b8adc9] pt-2 border-t border-[#3d3152]">
-            Shortcuts: 1 Ball · 2 Pet · 3 Praise · 4 Treat · 5 Nap · 6 Discourage · 7 Briars · Space Praise
+            Shortcuts: 1 Ball · 2 Pet · 3 Praise · 4 Treat · 5 Nap · 6 Discourage · 7 Briars · Space praises
+            unless Warn or Clear has focus.
           </p>
         </div>
       </div>
