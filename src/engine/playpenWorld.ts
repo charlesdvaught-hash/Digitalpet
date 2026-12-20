@@ -207,12 +207,11 @@ class BriarPatch {
       if (distance > BRIAR_RADIUS + 6) this.blocked = false;
       return;
     }
-    // Require a clear exit before accepting a second warning or brush.
+    // Require a clear exit for another lesson, but keep sensing on a close return.
     if (distance > BRIAR_RANGE + 8) {
       this.status = 'waiting';
       this.coachingTicks = 0;
     }
-    if (this.status === 'brushed') return;
 
     const angle = Math.atan2(dy, dx) - pet.heading;
     const facing = Math.cos(angle);

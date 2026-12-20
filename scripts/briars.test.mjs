@@ -36,6 +36,21 @@ test('warnings require a nearby approach, credit it once and leave fetch rewards
   assert.deepEqual(memory(legacy), { left: 0, right: 0 });
 });
 
+test('a close return after contact still stimulates the brain without a second lesson', () => {
+  const world = new PlaypenWorld({ seed: 12 });
+  const { x, y } = world.creature;
+  world.creature.heading = 0;
+  world.placeBriar(x + 18.01, y);
+  world.step();
+  assert.equal(world.briar.status, 'brushed');
+  const learned = memory(world);
+  Object.assign(world.creature, { x: x - 20, y, heading: 0 });
+  world.step();
+  assert.ok(world.brain.sensorInj[world.brain.pools.mTurnLeft[0]] > 0);
+  world.warnBriar();
+  assert.deepEqual(memory(world), learned);
+});
+
 test('the learned cue has no effect on a throw in a clear meadow', () => {
   const trained = new PlaypenWorld({ seed: 14 });
   const baseline = new PlaypenWorld({ seed: 14 });
