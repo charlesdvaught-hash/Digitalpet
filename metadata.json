@@ -1,0 +1,6 @@
+{
+  "name": "Organoid Playpen",
+  "description": "A 16-bit retro playpen where a biologically inspired bug creature with a spiking organoid brain learns fetch naturally through play.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
