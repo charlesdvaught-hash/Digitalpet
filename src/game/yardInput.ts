@@ -69,6 +69,8 @@ export class YardInput {
 
   release(x: number, y: number): void {
     const press = this.press;
+    // A fast swipe can cross the carry threshold only on pointer-up.
+    this.move(x, y);
     this.cancel();
     if (press?.onPet && !press.carrying) this.useTool(press.tool, x, y, true);
   }

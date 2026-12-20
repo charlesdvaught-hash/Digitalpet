@@ -25,6 +25,18 @@ test('only one pointer can start an action and a tap fires once', () => {
   assert.deepEqual(world.consumeAudioEvents(), ['throw', 'treat_toss']);
 });
 
+test('pointer-up supplies the last position even when a move event was skipped', () => {
+  const { world, input, x, y } = setup();
+  input.begin(1, x, y, 'hand');
+  input.release(x + 28, y);
+  assert.equal(world.creature.x, x + 28);
+  input.begin(2, x + 28, y, 'ball');
+  input.move(x + 16, y);
+  input.release(x, y);
+  assert.equal(world.creature.x, x);
+  assert.deepEqual(world.consumeAudioEvents(), ['grab', 'grab']);
+});
+
 test('interruption cancels the hold timer and never rewards a tap', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const { world, input, x, y } = setup();
