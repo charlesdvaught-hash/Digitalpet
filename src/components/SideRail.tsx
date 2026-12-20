@@ -22,7 +22,7 @@ export function SideRail({
 
   return (
     <aside
-      className="flex flex-row md:flex-col items-center gap-2.5"
+      className="flex flex-row md:flex-col items-center gap-2.5 shrink-0"
       aria-label="Playpen Menu"
     >
       <button

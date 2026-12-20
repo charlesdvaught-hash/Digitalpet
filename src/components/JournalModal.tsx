@@ -75,7 +75,7 @@ export function JournalModal({
       aria-modal="true"
       aria-labelledby="journal-title"
     >
-      <div className="w-full max-w-md bg-[#271e35] border-4 border-[#120d1a] rounded-xl p-6 snes-bevel text-[#fbf6e8]">
+      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-[#271e35] border-4 border-[#120d1a] rounded-xl p-6 snes-bevel text-[#fbf6e8]">
         <div className="flex items-center justify-between mb-5">
           <h2 id="journal-title" className="font-pixel text-lg text-[#ffd64d]">
             Meadow Journal
@@ -102,7 +102,7 @@ export function JournalModal({
                 maxLength={16}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="flex-1 px-3 py-2 bg-[#181221] border-2 border-[#493b63] rounded-lg text-sm text-[#fbf6e8] focus:outline-none focus:border-[#ffd64d]"
+                className="min-w-0 flex-1 px-3 py-2 bg-[#181221] border-2 border-[#493b63] rounded-lg text-base text-[#fbf6e8] focus:outline-none focus:border-[#ffd64d]"
               />
               <button
                 type="button"
