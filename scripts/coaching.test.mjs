@@ -49,6 +49,15 @@ test('a new throw keeps the old treat eligible without giving the old move to ne
   assert.equal(world.shaper.fetchSuccessCount, 1);
 });
 
+test('praise only consumes the moves it credits while a prior treat is in flight', () => {
+  const shaper = new EpisodeShaper();
+  shaper.recordMilestone('PICKUP_BALL', 5);
+  shaper.recordMilestone('CARRY_TOWARD_FEET', 45);
+  assert.deepEqual(shaper.receiveReward(46, 0.65, true).credited, ['CARRY_TOWARD_FEET']);
+  assert.deepEqual(shaper.receiveReward(47, 1, true, 15).credited, ['PICKUP_BALL']);
+  assert.deepEqual(shaper.receiveReward(48, 1, true, 15).credited, []);
+});
+
 test('warning at the yellow marks teaches more than spending the warning at a distance', () => {
   const early = new PlaypenWorld({ seed: 7 });
   const timely = new PlaypenWorld({ seed: 7 });

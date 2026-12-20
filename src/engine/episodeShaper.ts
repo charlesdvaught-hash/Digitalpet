@@ -157,7 +157,7 @@ export class EpisodeShaper {
       return { credited: [], progressHighlight: null };
     }
     // Spending this credit once also prevents repeated clicks on a single return.
-    this.events = this.events.filter(e => e.tick > cueTick);
+    this.events = this.events.filter(e => !recent.includes(e));
     if (this.pendingUnrewardedDropFarTick !== null && this.pendingUnrewardedDropFarTick <= cueTick) {
       this.pendingUnrewardedDropFarTick = null;
     }
