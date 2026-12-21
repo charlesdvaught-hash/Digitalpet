@@ -60,7 +60,9 @@ A 16-bit retro playpen built with **React 19 + Vite + TypeScript + Tailwind CSS*
 - **v5 variance-reduced episode EH (`applyEpisodeFeedback`) works on pure scalar `+1 / -1`:**
   - Randomized-cue Rule-Flip (200 pre → FLIP → 200 post, seeds `101–505`): plastic `0.848 (slope +0.155)` → `0.824 (slope -0.089)` vs. frozen `0.468 (+0.009)` → `0.456 (-0.001)`, `daleViol = 0`.
   - DishBrain Volley (500 rallies, zero reward button): plastic `0.344 → 0.436 (slope +0.050)` vs. frozen `0.346 → 0.350 (slope +0.020)`, `daleViol = 0`.
-  - Multi-step Fetch from scratch in 18 throws is still `0/18`, though all 3 seeds improved `benchDiode` slope and slashed wall bumps (`5433→1159`, `8191→5751`, `8536→3107`).
+  - Multi-step Fetch from scratch in 18 throws is still `0/18`, though all 3 seeds improved `benchDiode` slope and slashed wall bumps (`5433→1159`, `8191→5751`, `8536→3107`). Latest re-run confirms the pattern (v5-plastic `8625→2438`, `8063→1859` wall bumps purely from FEP negative feedback).
+- **Uniqueness is measurable (`eval_uniqueness.ts`):** after identical rule-flip training, trained brains' probe fingerprints land ~2x further apart than frozen controls — experience amplifies individuality. Per-seed post-training fetch bias also diverges (`+0.25` / `-0.08` / `-0.21` = emergent handedness).
+- **Volley caveat:** the recorded 500-rally result (`0.344→0.436`) did not reproduce at 300 rallies in the latest run (all configs `~0.25–0.31`, `full_FEP` slope `-0.056`). Volley learning looks parameter/rally-count sensitive — treat single-run volley numbers as noisy.
 - **Don't break legacy saves:** Keep `organoidBrain.ts` v4 serialization intact unless explicitly asked to migrate saves.
 
 ---
@@ -91,6 +93,7 @@ npm run simulate -- --count 12 --trials 12 --strict
 npx tsx scripts/eval_creature_types.ts
 npx tsx scripts/test_fetch_emergence.ts
 npx tsx scripts/eval_true_reservoir.ts
+npx tsx scripts/eval_uniqueness.ts
 npx tsx scripts/test_play_system.ts
 ```
 
