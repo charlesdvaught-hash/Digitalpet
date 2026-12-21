@@ -77,6 +77,7 @@ export interface GeneticTraits {
 }
 
 export interface SensoryInput {
+  briar?: { left: number; right: number };
   ballLeft: number;
   ballRight: number;
   ballNear: number;
@@ -134,6 +135,7 @@ export interface BrainProfile {
 }
 
 export interface SerializedBrain {
+  briarAversion?: { left: number; right: number };
   version: number;
   N: number;
   stepCount: number;
@@ -267,6 +269,16 @@ function gauss(rng: () => number): number {
 }
 
 export class OrganoidBrain {
+  // Two learned sensory gains, separate from fetch reward and the inherited wiring.
+  private readonly briarAversion = { left: 0, right: 0 };
+
+  associateBriar(cue: { left: number; right: number }, strength: number): void {
+    const rate = Math.min(1, strength * this.skillDriver.skeleton.learningBias);
+    for (const side of ['left', 'right'] as const) {
+      this.briarAversion[side] += rate * cue[side] * (1 - this.briarAversion[side]);
+    }
+  }
+
   readonly N: number;
   readonly K = 10;
   readonly pools: PoolRanges = DEFAULT_POOLS;
@@ -898,6 +910,13 @@ export class OrganoidBrain {
     this.injectPool('sTreatLeft', (input.treatLeft ?? 0) * 18.0);
     this.injectPool('sTreatRight', (input.treatRight ?? 0) * 18.0);
 
+    // Crossed projections compete with chase and exploration in the spiking turn pools.
+    // A centered cue stimulates both sides. The pet's own activity breaks the tie.
+    if (input.briar) {
+      this.injectPool('mTurnLeft', input.briar.right * this.briarAversion.right * 12);
+      this.injectPool('mTurnRight', input.briar.left * this.briarAversion.left * 12);
+    }
+
     this.dopamine *= 0.985;
     this.dopaBar = this.dopaBar * 0.995 + this.dopamine * 0.005;
     this.calmScalar *= 0.975;
@@ -1217,6 +1236,7 @@ export class OrganoidBrain {
   serialize(): SerializedBrain {
     return {
       version: 4,
+      briarAversion: { ...this.briarAversion },
       N: this.N,
       stepCount: this.stepCount,
       traits: { ...this.traits },
@@ -1253,6 +1273,10 @@ export class OrganoidBrain {
       return new OrganoidBrain(data.N || 240, traits, seed, data.skillSkeleton);
     }
     const brain = new OrganoidBrain(data.N, traits, seed, data.skillSkeleton);
+    for (const side of ['left', 'right'] as const) {
+      const value = data.briarAversion?.[side] ?? 0;
+      if (Number.isFinite(value)) brain.briarAversion[side] = Math.max(0, Math.min(1, value));
+    }
     brain.stepCount = data.stepCount;
     brain.px = Float32Array.from(data.px);
     brain.py = Float32Array.from(data.py);

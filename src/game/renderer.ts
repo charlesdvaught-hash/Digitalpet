@@ -3,6 +3,7 @@ import {
   PEN_WIDTH,
   PEN_HEIGHT,
   PEN_BOUNDS,
+  BRIAR_RADIUS,
   TRAINER_FEET,
   SUN_ZONE,
   SHADE_ZONE,
@@ -11,8 +12,9 @@ import {
   type GrassTuft,
 } from '../engine/playpenWorld';
 import { CREATURE_PALETTES, SNES_PALETTE, type CreaturePalette } from './palette';
+import { PixelEffects } from './pixelEffects';
 
-export type ActiveTool = 'ball' | 'hand' | 'treat';
+export type ActiveTool = 'ball' | 'hand' | 'treat' | 'briar';
 
 export interface RenderCursor {
   x: number;
@@ -24,6 +26,8 @@ export interface RenderCursor {
 
 export class SnesPlaypenRenderer {
   private bgCanvas: HTMLCanvasElement | null = null;
+  private briarSprite: HTMLCanvasElement | null = null;
+  private effects: PixelEffects | null = null;
 
   private ensureBackground(): HTMLCanvasElement {
     if (this.bgCanvas) return this.bgCanvas;
@@ -283,7 +287,9 @@ export class SnesPlaypenRenderer {
       ctx.fillRect(mx, my, 1, 1);
     }
 
-    if (cursor.inside && (cursor.tool === 'ball' || cursor.tool === 'treat')) {
+    if (world.briar) this.drawBriar(ctx, world);
+
+    if (cursor.inside && cursor.tool !== 'hand') {
       const cx = Math.round(cursor.x);
       const cy = Math.round(cursor.y);
       ctx.fillStyle = 'rgba(255, 250, 224, 0.45)';
@@ -332,11 +338,8 @@ export class SnesPlaypenRenderer {
       this.drawButterfly(ctx, bf.x, bf.y, bf.phase, bf.color);
     }
 
-    // Particles
-    for (const p of world.particles) {
-      ctx.fillStyle = p.color;
-      ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
-    }
+    this.effects ??= new PixelEffects();
+    this.effects.draw(ctx, world);
 
     // Emote bubble above creature
     if (world.creature.emote !== 'none') {
@@ -360,6 +363,61 @@ export class SnesPlaypenRenderer {
         cursor.pressing || world.creature.grabbedByHand
       );
     }
+  }
+
+  private drawBriar(ctx: CanvasRenderingContext2D, world: PlaypenWorld): void {
+    const patch = world.briar;
+    if (!patch) return;
+    const x = Math.round(patch.x);
+    const y = Math.round(patch.y);
+    this.briarSprite ??= this.makeBriarSprite();
+    ctx.drawImage(this.briarSprite, x - BRIAR_RADIUS, y - BRIAR_RADIUS);
+    if (patch.status === 'near') {
+      const radius = BRIAR_RADIUS + (world.tick % 12 < 6 ? 1 : 3);
+      ctx.fillStyle = '#ffdc59';
+      for (let side = -1; side <= 1; side += 2) {
+        ctx.fillRect(x + side * radius - 1, y - 3, 2, 6);
+        ctx.fillRect(x - 3, y + side * radius - 1, 6, 2);
+      }
+    }
+  }
+
+  private makeBriarSprite(): HTMLCanvasElement {
+    const sprite = document.createElement('canvas');
+    sprite.width = sprite.height = BRIAR_RADIUS * 2;
+    const ctx = sprite.getContext('2d')!;
+    const colors: Record<string, string> = {
+      '#': '#341d37', b: '#702d4d', r: '#d64354', p: '#ff8968',
+      g: '#276345', l: '#91bf5c', w: '#fff4ca', y: '#edb566',
+    };
+    const rows = [
+      '........#.........',
+      '...##..#w#...###..',
+      '...#l#.#wy#.#ll#..',
+      '...#gg#rpr##lg#...',
+      '.##.#rprbrprg#.#..',
+      '.#w#prb##brpr##w#.',
+      '.#wy#b#g#bbrp#wy#.',
+      '..#yrrgl##brrry#..',
+      '.##brpr##w#prbb##.',
+      '#ll#brpr#wy#b#glg#',
+      '#gg#bbrpprrrgg###.',
+      '.##w#rbbrrb##rpr#.',
+      '..#wy#rg#b#w#br#..',
+      '..#rrrgl#rwyrrb#..',
+      '...#br##rprbb##...',
+      '....##bbbrgg#.....',
+      '......###gl#......',
+      '.........##.......',
+    ];
+    rows.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) {
+        if (row[x] === '.') continue;
+        ctx.fillStyle = colors[row[x]];
+        ctx.fillRect(x * 2, y * 2, 2, 2);
+      }
+    });
+    return sprite;
   }
 
   private drawGrassTuft(ctx: CanvasRenderingContext2D, tuft: GrassTuft): void {

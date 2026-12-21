@@ -85,6 +85,11 @@ export class EpisodeShaper {
   private pendingUnrewardedDropFarTick: number | null = null;
   recentThrowRewarded = 0;
 
+  beginThrow(): void {
+    // Keep the bounded event history for treats still in flight.
+    this.lastEventTick = {};
+  }
+
   recordMilestone(type: EpisodeMilestone, tick: number, strength = 1.0): void {
     const prev = this.lastEventTick[type] ?? -999;
     // Debounce noisy repeated emissions inside ~25 ticks (~0.4s)
@@ -135,26 +140,33 @@ export class EpisodeShaper {
   receiveReward(
     currentTick: number,
     intensity: number, // e.g., 0.55 for Praise, 1.0 for Treat, 0.25 for Pet
-    isBallPlayContext: boolean
+    isBallPlayContext: boolean,
+    cueTick = currentTick,
+    throwTick = -Infinity
   ): { credited: EpisodeMilestone[]; progressHighlight: EpisodeMilestone | null } {
     this.rewardCount++;
-    this.pendingUnrewardedDropFarTick = null;
-
-    const windowTicks = 220; // ~3.6 seconds of overlapping episode history
+    // Match the player's gesture to a recent move. A tossed snack can land
+    // later, but it cannot teach something the pet did after the toss.
+    const windowTicks = 36;
     const recent = this.events.filter(
-      (e) => currentTick - e.tick <= windowTicks && e.type !== 'DROP_FAR'
+      (e) => e.tick > throwTick && e.tick <= cueTick &&
+        cueTick - e.tick <= windowTicks && e.type !== 'DROP_FAR'
     );
 
-    if (isBallPlayContext || recent.length > 0) {
+    if (recent.length === 0) {
+      return { credited: [], progressHighlight: null };
+    }
+    // Spending this credit once also prevents repeated clicks on a single return.
+    this.events = this.events.filter(e => !recent.includes(e));
+    if (this.pendingUnrewardedDropFarTick !== null && this.pendingUnrewardedDropFarTick <= cueTick) {
+      this.pendingUnrewardedDropFarTick = null;
+    }
+    if (isBallPlayContext) {
       this.affinities.playInterest = Math.min(
         1.0,
         this.affinities.playInterest + 0.06 * intensity
       );
       this.recentThrowRewarded++;
-    }
-
-    if (recent.length === 0) {
-      return { credited: [], progressHighlight: null };
     }
 
     // Find highest achieved stage in this overlapping episode

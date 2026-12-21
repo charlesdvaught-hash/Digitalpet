@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import {
   PEN_WIDTH,
   PEN_HEIGHT,
   PlaypenWorld,
+  type BriarStatus,
   type SerializedWorld,
 } from './engine/playpenWorld';
 import { OrganoidBrain, type CreatureTypeId } from './engine/organoidBrain';
@@ -12,6 +13,7 @@ import {
 } from './engine/persistence';
 import { SnesPlaypenRenderer, type ActiveTool, type RenderCursor } from './game/renderer';
 import { snesSound } from './game/sound';
+import { YardInput } from './game/yardInput';
 import { TitleScreen } from './components/TitleScreen';
 import { ToolBench } from './components/ToolBench';
 import { SideRail } from './components/SideRail';
@@ -21,11 +23,22 @@ import { BreedRosterModal } from './components/BreedRosterModal';
 
 type ScreenState = 'TITLE_MENU' | 'PLAYING';
 
+const briarHints: Record<BriarStatus, string> = {
+  absent: 'Tap the grass ahead of your pet to plant briars.',
+  waiting: 'Warn as your pet approaches, or watch quietly.',
+  distant: 'Wait for the yellow marks. A distant warning teaches less.',
+  early: 'That was early. Try waiting a little longer next time.',
+  near: 'Briars ahead! Warn now or let your pet choose.',
+  warned: 'Warning given. Watch which way your pet turns.',
+  brushed: 'Ouch! Your pet brushed the thorns. Try a new spot.',
+};
+
 export default function App() {
   const [screen, setScreen] = useState<ScreenState>('TITLE_MENU');
   const [savedSummary, setSavedSummary] = useState<{ name: string; sessions: number } | null>(null);
   const [activeTool, setActiveTool] = useState<ActiveTool>('ball');
   const [resting, setResting] = useState(false);
+  const [briarStatus, setBriarStatus] = useState<BriarStatus>('absent');
   const [muted, setMuted] = useState(false);
   const [showJournal, setShowJournal] = useState(false);
   const [showBreedRoster, setShowBreedRoster] = useState(false);
@@ -35,21 +48,7 @@ export default function App() {
   const worldRef = useRef<PlaypenWorld | null>(null);
   const rendererRef = useRef<SnesPlaypenRenderer | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const dragRef = useRef<{
-    active: boolean;
-    grabbed: boolean;
-    startX: number;
-    startY: number;
-    timer: number | null;
-    toolAtDown: ActiveTool;
-  }>({
-    active: false,
-    grabbed: false,
-    startX: 0,
-    startY: 0,
-    timer: null,
-    toolAtDown: 'ball',
-  });
+  const inputRef = useRef<YardInput | null>(null);
   const cursorRef = useRef<RenderCursor>({
     x: PEN_WIDTH / 2,
     y: PEN_HEIGHT / 2,
@@ -70,16 +69,26 @@ export default function App() {
     cursorRef.current.tool = activeTool;
   }, [activeTool]);
 
+  const cancelGesture = useCallback(() => {
+    inputRef.current?.cancel();
+    cursorRef.current.pressing = false;
+    cursorRef.current.inside = false;
+  }, []);
+
   const enterPlaypen = useCallback((world: PlaypenWorld) => {
+    cancelGesture();
+    inputRef.current = new YardInput(world, () => setResting(false));
     snesSound.unlock();
     worldRef.current = world;
     if (!rendererRef.current) {
       rendererRef.current = new SnesPlaypenRenderer();
     }
     setBugName(world.name);
+    setBriarStatus('absent');
+    setActiveTool('ball');
     setResting(world.creature.resting);
     setScreen('PLAYING');
-  }, []);
+  }, [cancelGesture]);
 
   const handleContinue = () => {
     const loaded = loadWorldFromStorage();
@@ -126,6 +135,7 @@ export default function App() {
   }, [muted]);
 
   const handleSaveAndExit = useCallback(() => {
+    cancelGesture();
     if (worldRef.current) {
       saveWorldToStorage(worldRef.current);
       setSavedSummary({
@@ -137,7 +147,7 @@ export default function App() {
     setShowBreedRoster(false);
     setShowGuide(false);
     setScreen('TITLE_MENU');
-  }, []);
+  }, [cancelGesture]);
 
   // Main 60Hz Playpen Simulation & SNES Pixel Render Loop
   useEffect(() => {
@@ -150,14 +160,18 @@ export default function App() {
     let autosaveCounter = 0;
 
     const frame = (now: number) => {
+      if (document.hidden) return;
       const world = worldRef.current;
       const canvas = canvasRef.current;
       const renderer = rendererRef.current;
 
       if (world && canvas && renderer) {
-        const dt = Math.min(80, now - lastTime);
+        const dt = Math.max(0, Math.min(80, now - lastTime));
         lastTime = now;
-        accumulator += dt;
+        // Stretch the first 14 approach ticks to 1.4s for a touch decision.
+        // Keep physics and brain integration at their usual fixed step.
+        const coaching = world.briar?.status === 'near' && world.briar.coachingTicks <= 14;
+        accumulator += coaching ? dt / 6 : dt;
 
         let steps = 0;
         while (accumulator >= fixedDt && steps < 4) {
@@ -166,6 +180,8 @@ export default function App() {
           steps++;
           autosaveCounter++;
         }
+
+        if (world.briar) setBriarStatus(world.briar.status);
 
         // Sync audio events
         const audioEvents = world.consumeAudioEvents();
@@ -195,165 +211,98 @@ export default function App() {
 
     rafId = requestAnimationFrame(frame);
 
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'hidden' && worldRef.current) {
-        saveWorldToStorage(worldRef.current);
-      }
+    const suspend = () => {
+      cancelAnimationFrame(rafId);
+      cancelGesture();
+      if (worldRef.current) saveWorldToStorage(worldRef.current);
     };
-    const onBeforeUnload = () => {
-      if (worldRef.current) {
-        saveWorldToStorage(worldRef.current);
-      }
+    const resume = () => {
+      if (document.hidden) return;
+      cancelAnimationFrame(rafId);
+      lastTime = performance.now();
+      accumulator = 0;
+      rafId = requestAnimationFrame(frame);
     };
+    const onVisibilityChange = () => document.hidden ? suspend() : resume();
 
     document.addEventListener('visibilitychange', onVisibilityChange);
-    window.addEventListener('beforeunload', onBeforeUnload);
-
+    window.addEventListener('blur', cancelGesture);
+    window.addEventListener('pagehide', suspend);
+    window.addEventListener('pageshow', resume);
     return () => {
       cancelAnimationFrame(rafId);
+      cancelGesture();
       document.removeEventListener('visibilitychange', onVisibilityChange);
-      window.removeEventListener('beforeunload', onBeforeUnload);
+      window.removeEventListener('blur', cancelGesture);
+      window.removeEventListener('pagehide', suspend);
+      window.removeEventListener('pageshow', resume);
     };
-  }, [screen]);
+  }, [screen, cancelGesture]);
+
+  useEffect(() => {
+    if (showJournal || showBreedRoster || showGuide) cancelGesture();
+  }, [showJournal, showBreedRoster, showGuide, cancelGesture]);
 
   // Keyboard shortcuts while in Playpen
   useEffect(() => {
     if (screen !== 'PLAYING' || showJournal || showBreedRoster || showGuide) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
+      // Only the lesson controls opt out of the yard's Space-to-praise shortcut.
+      if (e.key === ' ' && e.target instanceof HTMLElement && e.target.closest('[data-briar-controls]')) return;
       if (e.key === '1') setActiveTool('ball');
       else if (e.key === '2') setActiveTool('hand');
       else if (e.key === '3' || e.key === ' ') {
         e.preventDefault();
-        handlePraise();
+        if (!e.repeat) handlePraise();
       } else if (e.key === '4') setActiveTool('treat');
       else if (e.key === '5') handleToggleRest();
       else if (e.key === '6') handleDiscourage();
+      else if (e.key === '7') setActiveTool('briar');
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [screen, showJournal, showBreedRoster, showGuide, handlePraise, handleDiscourage, handleToggleRest]);
 
-  const finishDragOrTap = useCallback((releasePt?: { x: number; y: number }) => {
-    cursorRef.current.pressing = false;
-    const drag = dragRef.current;
-    if (!drag.active) return;
-
-    if (drag.timer !== null) {
-      window.clearTimeout(drag.timer);
-      drag.timer = null;
-    }
-
-    const world = worldRef.current;
-    const wasGrabbed = drag.grabbed;
-    const pt = releasePt ?? { x: drag.startX, y: drag.startY };
-    const tool = drag.toolAtDown;
-
-    drag.active = false;
-    drag.grabbed = false;
-
-    if (!world) return;
-    if (wasGrabbed) {
-      world.endGrab();
-    } else if (tool === 'hand') {
-      world.petCreature();
-    } else if (tool === 'ball') {
-      world.throwBall(pt.x, pt.y);
-      setResting(false);
-    } else if (tool === 'treat') {
-      world.tossTreat(pt.x, pt.y);
-      setResting(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const onWinMouseUp = () => finishDragOrTap();
-    window.addEventListener('mouseup', onWinMouseUp);
-    return () => window.removeEventListener('mouseup', onWinMouseUp);
-  }, [finishDragOrTap]);
-
-  const toPenCoords = (e: MouseEvent<HTMLCanvasElement>): { x: number; y: number } => {
-    const canvas = canvasRef.current;
-    if (!canvas) return { x: PEN_WIDTH / 2, y: PEN_HEIGHT / 2 };
-    const rect = canvas.getBoundingClientRect();
-    return {
-      x: ((e.clientX - rect.left) / rect.width) * PEN_WIDTH,
-      y: ((e.clientY - rect.top) / rect.height) * PEN_HEIGHT,
-    };
+  const updateCursor = (event: PointerEvent<HTMLCanvasElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const cursor = cursorRef.current;
+    cursor.x = ((event.clientX - rect.left) / rect.width) * PEN_WIDTH;
+    cursor.y = ((event.clientY - rect.top) / rect.height) * PEN_HEIGHT;
+    cursor.inside = cursor.x >= 0 && cursor.x < PEN_WIDTH && cursor.y >= 0 && cursor.y < PEN_HEIGHT;
+    return cursor;
   };
 
-  const handleCanvasMouseMove = (e: MouseEvent<HTMLCanvasElement>) => {
-    const pt = toPenCoords(e);
-    cursorRef.current.x = pt.x;
-    cursorRef.current.y = pt.y;
-    cursorRef.current.inside = true;
-
-    const drag = dragRef.current;
-    const world = worldRef.current;
-    if (!drag.active || !world) return;
-
-    if (!drag.grabbed && Math.hypot(pt.x - drag.startX, pt.y - drag.startY) >= 4) {
-      if (drag.timer !== null) {
-        window.clearTimeout(drag.timer);
-        drag.timer = null;
-      }
-      drag.grabbed = true;
-      world.startGrab();
-      setResting(false);
-    }
-
-    if (drag.grabbed) {
-      world.moveGrab(pt.x, pt.y);
-    }
-  };
-
-  const handleCanvasMouseDown = (e: MouseEvent<HTMLCanvasElement>) => {
+  const handlePointerDown = (event: PointerEvent<HTMLCanvasElement>) => {
+    const input = inputRef.current;
+    if (!input || !event.isPrimary || event.button !== 0 || input.pointerId !== null) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
     snesSound.unlock();
-    cursorRef.current.pressing = true;
-    const world = worldRef.current;
-    if (!world) return;
-
-    const pt = toPenCoords(e);
-    const dist = Math.hypot(pt.x - world.creature.x, pt.y - world.creature.y);
-
-    // Click and hold directly on the companion to pick up & drag anywhere in the yard
-    if (dist < 24) {
-      if (dragRef.current.timer !== null) {
-        window.clearTimeout(dragRef.current.timer);
-      }
-      dragRef.current = {
-        active: true,
-        grabbed: false,
-        startX: pt.x,
-        startY: pt.y,
-        toolAtDown: activeTool,
-        timer: window.setTimeout(() => {
-          if (dragRef.current.active && !dragRef.current.grabbed && worldRef.current) {
-            dragRef.current.grabbed = true;
-            worldRef.current.startGrab();
-            setResting(false);
-          }
-        }, 160),
-      };
-      return;
-    }
-
-    if (activeTool === 'ball') {
-      world.throwBall(pt.x, pt.y);
-      setResting(false);
-    } else if (activeTool === 'treat') {
-      world.tossTreat(pt.x, pt.y);
-      setResting(false);
-    } else if (activeTool === 'hand') {
-      // Gentle tap on grass attracts curious glance
-      world.creature.heading = Math.atan2(pt.y - world.creature.y, pt.x - world.creature.x);
-    }
+    const cursor = updateCursor(event);
+    cursor.pressing = true;
+    input.begin(event.pointerId, cursor.x, cursor.y, activeTool);
   };
 
-  const handleCanvasMouseUp = (e: MouseEvent<HTMLCanvasElement>) => {
-    const pt = toPenCoords(e);
-    finishDragOrTap(pt);
+  const handlePointerMove = (event: PointerEvent<HTMLCanvasElement>) => {
+    const input = inputRef.current;
+    if (!input || !event.isPrimary) return;
+    if (input.pointerId !== null && input.pointerId !== event.pointerId) return;
+    const cursor = updateCursor(event);
+    input.move(cursor.x, cursor.y);
+  };
+
+  const handlePointerUp = (event: PointerEvent<HTMLCanvasElement>) => {
+    const input = inputRef.current;
+    if (input?.pointerId !== event.pointerId) return;
+    const cursor = updateCursor(event);
+    cursor.pressing = false;
+    if (event.pointerType !== 'mouse') cursor.inside = false;
+    input.release(cursor.x, cursor.y);
+  };
+
+  const handlePointerCancel = (event: PointerEvent<HTMLCanvasElement>) => {
+    if (inputRef.current?.pointerId === event.pointerId) cancelGesture();
   };
 
   const handleRename = (newName: string) => {
@@ -388,30 +337,30 @@ export default function App() {
   return (
     <main className="min-h-screen w-full bg-[#181221] text-[#fbf6e8] flex flex-col items-center justify-center p-4 gap-3.5 select-none">
       {/* Quiet, minimal top line */}
-      <div className="w-full max-w-[960px] flex items-center justify-between px-1">
-        <span className="font-pixel text-sm text-[#ffd64d] tracking-wide">
+      <div className="w-full max-w-[852px] flex flex-wrap items-center justify-between gap-1 px-1">
+        <span className="font-pixel text-sm text-[#ffd64d] tracking-wide break-all">
           {bugName}
         </span>
         <span className="text-xs text-[#b8adc9]">
-          Click yard to play · Praise right after good moments
+          Tap the yard to play · Hold your pet to carry
         </span>
       </div>
 
       {/* Main Playpen Viewport + Side Rail */}
-      <div className="flex flex-col md:flex-row items-center gap-4">
-        <div className="bg-[#120d1a] p-2 rounded-xl border-4 border-[#3c2f50] snes-bevel">
+      <div className="w-full max-w-[852px] flex flex-col md:flex-row items-center gap-4">
+        <div className="w-full max-w-[792px] min-w-0 bg-[#120d1a] p-2 rounded-xl border-4 border-[#3c2f50] snes-bevel">
           <canvas
             ref={canvasRef}
             width={PEN_WIDTH}
             height={PEN_HEIGHT}
-            onMouseMove={handleCanvasMouseMove}
-            onMouseLeave={() => {
-              cursorRef.current.inside = false;
-              cursorRef.current.pressing = false;
-            }}
-            onMouseDown={handleCanvasMouseDown}
-            onMouseUp={handleCanvasMouseUp}
-            className={`pixelated block w-[min(92vw,768px)] aspect-[16/10] rounded-md ${
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerCancel}
+            onLostPointerCapture={handlePointerCancel}
+            onPointerLeave={() => { cursorRef.current.inside = false; }}
+            onContextMenu={(event) => event.preventDefault()}
+            className={`pixelated touch-none block w-full h-auto aspect-[16/10] rounded-md ${
               activeTool === 'hand' ? 'cursor-none' : 'cursor-crosshair'
             }`}
           />
@@ -426,6 +375,31 @@ export default function App() {
           onSaveAndExit={handleSaveAndExit}
         />
       </div>
+
+      {(activeTool === 'briar' || briarStatus !== 'absent') && (
+        <div data-briar-controls className="flex w-full max-w-[852px] items-center gap-2 bg-[#2a2038] rounded-xl p-2 text-sm">
+          <span className="flex-1 px-1" aria-live="polite">{briarHints[briarStatus]}</span>
+          <button
+            type="button"
+            disabled={briarStatus !== 'near' && briarStatus !== 'distant'}
+            className="font-pixel text-xs min-h-11 rounded-lg px-3 bg-[#ffd64d] text-[#181221] disabled:bg-[#534562] disabled:text-[#d7cde8] enabled:cursor-pointer"
+            onClick={() => worldRef.current?.warnBriar()}
+          >
+            Warn
+          </button>
+          <button
+            type="button"
+            className="min-h-11 rounded-lg px-3 bg-[#463658] cursor-pointer"
+            onClick={() => {
+              if (worldRef.current) worldRef.current.briar = null;
+              setBriarStatus('absent');
+              if (activeTool === 'briar') setActiveTool('ball');
+            }}
+          >
+            Clear
+          </button>
+        </div>
+      )}
 
       {/* Bottom Bench of Toys & Tools */}
       <ToolBench

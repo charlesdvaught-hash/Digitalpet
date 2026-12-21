@@ -7,6 +7,7 @@ A 16-bit retro playpen built with **React 19 + Vite + TypeScript + Tailwind CSS*
 - **Experimental true-reservoir engine (v5):** `src/engine/reservoirBrain.ts` — honest biocompute substrate grounded in DishBrain/FEP, Liquid State Machines, and variance-reduced Exploratory Hebbian plasticity.
 - **Play system & design manifesto:** `docs/play_system_design.md` (one embodied learner across many situations).
 - **Brainstorm & benchmark notes:** `docs/game_mode_brainstorm.md`.
+- **Post-fetch game design (from merged PR stack):** `docs/little_wilds_design.md`; mobile release path: `docs/mobile.md`; batch simulation: `docs/simulation.md`.
 
 ---
 
@@ -67,8 +68,9 @@ A 16-bit retro playpen built with **React 19 + Vite + TypeScript + Tailwind CSS*
 ## Commands
 
 ```powershell
-# Install dependencies (required due to vite@8 optional esbuild peerDep vs root esbuild@0.25)
-npm install --legacy-peer-deps
+# Install dependencies (clean install works now that the esbuild pin is gone;
+# use --legacy-peer-deps only if npm ci complains)
+npm ci
 
 # Type-check (note: package.json "lint" runs tsc --noEmit)
 npm run lint
@@ -79,10 +81,17 @@ npm run dev
 # Build
 npm run build
 
+# Node 24 test suites (yard input, pixel effects, briars, balance, coaching)
+node --import tsx --test scripts/*.test.mjs
+
+# Cohort screening — run before/after changing reward credit
+npm run simulate -- --count 12 --trials 12 --strict
+
 # Benchmarks
 npx tsx scripts/eval_creature_types.ts
 npx tsx scripts/test_fetch_emergence.ts
 npx tsx scripts/eval_true_reservoir.ts
+npx tsx scripts/test_play_system.ts
 ```
 
 ## Notes for Next Agents

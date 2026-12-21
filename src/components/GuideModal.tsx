@@ -12,7 +12,7 @@ export function GuideModal({ onClose }: GuideModalProps) {
       aria-modal="true"
       aria-labelledby="guide-title"
     >
-      <div className="w-full max-w-md bg-[#271e35] border-4 border-[#120d1a] rounded-xl p-6 snes-bevel text-[#fbf6e8]">
+      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-[#271e35] border-4 border-[#120d1a] rounded-xl p-6 snes-bevel text-[#fbf6e8]">
         <div className="flex items-center justify-between mb-5">
           <h2 id="guide-title" className="font-pixel text-lg text-[#ffd64d]">
             How to Play
@@ -30,28 +30,35 @@ export function GuideModal({ onClose }: GuideModalProps) {
         <div className="space-y-3.5 text-sm text-[#e3daf0] leading-relaxed">
           <p>
             <strong className="text-[#ffd64d]">Throw the Ball:</strong> Select{' '}
-            <span className="font-pixel text-xs">Ball</span> and click anywhere in the yard to toss
+            <span className="font-pixel text-xs">Ball</span> and tap anywhere in the yard to toss
             from your feet.
           </p>
           <p>
             <strong className="text-[#ffd64d]">Shape Through Play:</strong> Your companion explores
-            on its own—rustling grass, chasing butterflies, or resting in sun and shade. Click{' '}
+            on its own—rustling grass, chasing butterflies, or resting in sun and shade. Tap{' '}
             <span className="font-pixel text-xs">Praise</span> or toss a{' '}
-            <span className="font-pixel text-xs">Treat</span> right after a good move to lock in
-            its personal style, or tap <span className="font-pixel text-xs">Discourage</span> if it
+            <span className="font-pixel text-xs">Treat</span> within about half a second of a
+            pickup, carry or return. Each move earns credit once. Tap <span className="font-pixel text-xs">Discourage</span> if it
             gets stuck.
           </p>
           <p>
-            <strong className="text-[#ffd64d]">Pet &amp; Carry:</strong> Click your companion to
-            pet it, or <strong className="text-[#fbf6e8]">click and hold</strong> directly on your
-            companion to pick it up and move it anywhere in the yard.
+            <strong className="text-[#ffd64d]">Pet &amp; Carry:</strong> Choose Pet and tap your
+            companion to pet it. With any tool, hold and drag to carry it around the yard.
+          </p>
+          <p>
+            <strong className="text-[#ffd64d]">Briars</strong> · Tap the grass to plant or move
+            a thorny patch. When time slows and yellow marks appear, tap Warn. Earlier warnings
+            teach less. Warnings and brushes
+            help your pet recognize danger. Move the patch and watch quietly, or throw a ball
+            past it. Clear removes the thorns. Your pet remembers the lesson.
           </p>
           <p>
             <strong className="text-[#ffd64d]">Keep &amp; Breed:</strong> Open the Heart button in
             the side menu to save raised companions and hatch a hybrid offspring.
           </p>
           <p className="text-xs text-[#b8adc9] pt-2 border-t border-[#3d3152]">
-            Shortcuts: 1 Ball · 2 Pet · 3 Praise · 4 Treat · 5 Nap · 6 Discourage · Space Praise
+            Shortcuts: 1 Ball · 2 Pet · 3 Praise · 4 Treat · 5 Nap · 6 Discourage · 7 Briars · Space praises
+            unless Warn or Clear has focus.
           </p>
         </div>
       </div>

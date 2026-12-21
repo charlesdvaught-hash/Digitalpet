@@ -63,8 +63,8 @@ export function TitleScreen({
   const [creatureType, setCreatureType] = useState<CreatureTypeId>('bug');
 
   return (
-    <div className="min-h-screen w-full bg-[#181221] text-[#fbf6e8] flex items-center justify-center p-6">
-      <div className="w-full max-w-2xl bg-[#271e35] border-4 border-[#120d1a] rounded-xl p-8 snes-bevel">
+    <div className="min-h-screen w-full bg-[#181221] text-[#fbf6e8] flex items-center justify-center p-3 sm:p-6">
+      <div className="w-full min-w-0 max-w-2xl bg-[#271e35] border-4 border-[#120d1a] rounded-xl p-4 sm:p-8 snes-bevel">
         <div className="text-center mb-7">
           <h1 className="font-pixel text-3xl text-[#ffd64d] tracking-tight text-balance">
             Little Wilds
@@ -80,7 +80,7 @@ export function TitleScreen({
             <button
               type="button"
               onClick={onContinue}
-              className="w-full py-3.5 px-5 bg-[#3ca38b] hover:bg-[#49b89e] text-[#140e1c] font-pixel text-sm rounded-lg border-2 border-[#120d1a] snes-bevel transition-colors cursor-pointer whitespace-nowrap"
+              className="w-full py-3.5 px-5 bg-[#3ca38b] hover:bg-[#49b89e] text-[#140e1c] font-pixel text-sm rounded-lg border-2 border-[#120d1a] snes-bevel transition-colors cursor-pointer wrap-anywhere"
             >
               Continue with {savedName} · Visit {savedSessionCount + 1}
             </button>
@@ -102,7 +102,7 @@ export function TitleScreen({
               value={nameInput}
               onChange={(e) => setNameInput(e.target.value)}
               placeholder="Name your companion"
-              className="w-full px-3.5 py-2.5 bg-[#181221] border-2 border-[#493b63] rounded-lg text-sm text-[#fbf6e8] focus:outline-none focus:border-[#ffd64d]"
+              className="w-full px-3.5 py-2.5 bg-[#181221] border-2 border-[#493b63] rounded-lg text-base text-[#fbf6e8] focus:outline-none focus:border-[#ffd64d]"
             />
           </div>
 
