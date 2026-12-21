@@ -84,7 +84,7 @@ export function BreedRosterModal({
       aria-modal="true"
       aria-labelledby="breed-roster-title"
     >
-      <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-[#271e35] border-4 border-[#120d1a] rounded-xl p-6 snes-bevel text-[#fbf6e8]">
+      <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-[#271e35] panel-gold rounded-xl p-6 snes-bevel text-[#fbf6e8]">
         <div className="flex items-center justify-between mb-5">
           <h2 id="breed-roster-title" className="font-pixel text-lg text-[#ffd64d]">
             Keep &amp; Breed

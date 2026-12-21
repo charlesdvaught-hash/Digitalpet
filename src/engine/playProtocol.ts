@@ -99,6 +99,16 @@ export interface PhysicalSensoryInput {
 
   // Optional DishBrain/FEP environmental unpredictability [0, 1]
   fepUnpredictability?: number;
+
+  // Optional efference drive — used only by natalDevelopment() to twitch
+  // motor pools directly during the pre-behavioral phase (motor babbling).
+  motorBabble?: {
+    turnLeft: number;
+    turnRight: number;
+    forward: number;
+    grab: number;
+    drop: number;
+  };
 }
 
 export function createEmptyPhysicalInput(): PhysicalSensoryInput {

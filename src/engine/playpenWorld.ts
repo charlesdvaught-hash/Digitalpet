@@ -158,7 +158,9 @@ export type WorldAudioEvent =
   | 'grab'
   | 'throw'
   | 'fetch_complete'
-  | 'rustle';
+  | 'rustle'
+  | 'wiggle'
+  | 'lunge';
 
 export interface SerializedWorld {
   version: number;
@@ -189,7 +191,12 @@ class BriarPatch {
   blocked = false;
   coachingTicks = 0;
 
-  constructor(readonly x: number, readonly y: number) {}
+  constructor(public x: number, public y: number) {}
+
+  moveTo(x: number, y: number): void {
+    this.x = Math.max(PEN_BOUNDS.left + BRIAR_RADIUS, Math.min(PEN_BOUNDS.right - BRIAR_RADIUS, x));
+    this.y = Math.max(PEN_BOUNDS.top + BRIAR_RADIUS, Math.min(PEN_BOUNDS.bottom - BRIAR_RADIUS, y));
+  }
 
   // A carry into the patch must never count as the pet's own contact.
   interrupt(pet: CreatureState): void {
@@ -237,13 +244,15 @@ export class PlaypenWorld {
   briar: BriarPatch | null = null;
 
   placeBriar(x: number, y: number): void {
-    const patch = new BriarPatch(
-      Math.max(PEN_BOUNDS.left + BRIAR_RADIUS, Math.min(PEN_BOUNDS.right - BRIAR_RADIUS, x)),
-      Math.max(PEN_BOUNDS.top + BRIAR_RADIUS, Math.min(PEN_BOUNDS.bottom - BRIAR_RADIUS, y))
-    );
+    const patch = new BriarPatch(x, y);
+    patch.moveTo(x, y);
     patch.interrupt(this.creature);
     this.briar = patch;
     this.emitAudio('rustle');
+  }
+
+  moveBriar(x: number, y: number): void {
+    this.briar?.moveTo(x, y);
   }
 
   warnBriar(): void {
@@ -660,6 +669,7 @@ export class PlaypenWorld {
           this.lungeBoostTimer = 16;
           this.creature.vz = Math.max(this.creature.vz, 1.1);
           this.spawnParticles(this.creature.x, this.creature.y + 3, '#fff0b3', 4, 0.9);
+          this.emitAudio('lunge');
         }
       }
     }
@@ -1048,6 +1058,7 @@ export class PlaypenWorld {
         this.creature.animTimer = Math.round(10 + sk.towardsTarget.preDashTwirl * 10);
         this.twirlCooldown = 160;
         this.brain.skillDriver.recordUsage('twirl', 0.55);
+        this.emitAudio('wiggle');
       } else if (
         !ballRecent &&
         !this.creature.holdingBall &&
@@ -1103,6 +1114,7 @@ export class PlaypenWorld {
     // Locomotion driven natively by Organoid motor pools + SkillSkeleton personal style
     if (this.creature.grabbedByHand) {
       this.creature.speed = 0;
+      if (this.tick % 22 === 4) this.emitAudio('wiggle');
     } else if (this.creature.victorySpinTimer > 0) {
       this.creature.heading += 0.25;
       this.creature.speed = 0.2;

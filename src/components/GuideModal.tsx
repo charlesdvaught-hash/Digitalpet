@@ -12,7 +12,7 @@ export function GuideModal({ onClose }: GuideModalProps) {
       aria-modal="true"
       aria-labelledby="guide-title"
     >
-      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-[#271e35] border-4 border-[#120d1a] rounded-xl p-6 snes-bevel text-[#fbf6e8]">
+      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-[#271e35] panel-gold rounded-xl p-6 snes-bevel text-[#fbf6e8]">
         <div className="flex items-center justify-between mb-5">
           <h2 id="guide-title" className="font-pixel text-lg text-[#ffd64d]">
             How to Play
@@ -46,9 +46,10 @@ export function GuideModal({ onClose }: GuideModalProps) {
             companion to pet it. With any tool, hold and drag to carry it around the yard.
           </p>
           <p>
-            <strong className="text-[#ffd64d]">Briars</strong> · Tap the grass to plant or move
-            a thorny patch. When time slows and yellow marks appear, tap Warn. Earlier warnings
-            teach less. Warnings and brushes
+            <strong className="text-[#ffd64d]">Briars</strong> · Tap the grass to plant a thorny
+            patch; hold and drag to pull it through the yard — a patch that comes to her teaches
+            her to dodge what lunges. When time slows and yellow marks appear, tap Warn. Earlier
+            warnings teach less. Warnings and brushes
             help your pet recognize danger. Move the patch and watch quietly, or throw a ball
             past it. Clear removes the thorns. Your pet remembers the lesson.
           </p>

@@ -99,7 +99,7 @@ export function ToolBench({
         onClick={() => onSelectTool('briar')}
         aria-pressed={activeTool === 'briar'}
         className="flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 border-[#120d1a] bg-[#3c2f50] text-[#e3daf0] hover:bg-[#4c3c66] aria-pressed:bg-[#8b3554] aria-pressed:border-[#fbf6e8] text-xs font-pixel cursor-pointer min-h-[42px]"
-        title="Place a thorny patch and practice warning your companion (7)"
+        title="Plant or drag a thorny patch and practice warning your companion (7)"
       >
         <Shrub className="w-4 h-4" />
         Briars
