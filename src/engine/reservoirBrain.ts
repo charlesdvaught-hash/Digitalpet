@@ -112,6 +112,14 @@ export interface ReservoirConfig {
   fepBurstGain?: number;
   /** Intrinsic exploration current variance on motor readout neurons */
   motorExploreNoise?: number;
+  /** Tonic drive current on motor readout neurons (default 5.8) */
+  motorTonic?: number;
+  /** Synaptic coupling scale for reservoir->motor synapses (default 24) */
+  motorCoupling?: number;
+  /** Initial total |weight| budget per motor readout neuron (default 5.5) */
+  motorWeightBudget?: number;
+  /** Sensory injection gain for visual/beacon/holding channels (default 48) */
+  sensoryGain?: number;
 }
 
 /**
@@ -131,6 +139,10 @@ export interface SerializedReservoirBrain {
     reservoirPlasticity: boolean;
     fepBurstGain: number;
     motorExploreNoise: number;
+    motorTonic: number;
+    motorCoupling: number;
+    motorWeightBudget: number;
+    sensoryGain: number;
     px: number[];
     py: number[];
     pz: number[];
@@ -212,6 +224,10 @@ export class ReservoirBrain implements EmbodiedBrain {
   readonly reservoirPlasticity: boolean;
   readonly fepBurstGain: number;
   readonly motorExploreNoise: number;
+  readonly motorTonic: number;
+  readonly motorCoupling: number;
+  readonly motorWeightBudget: number;
+  readonly sensoryGain: number;
 
   stepCount = 0;
 
@@ -271,6 +287,10 @@ export class ReservoirBrain implements EmbodiedBrain {
     this.reservoirPlasticity = config.reservoirPlasticity ?? true;
     this.fepBurstGain = config.fepBurstGain ?? 1.0;
     this.motorExploreNoise = config.motorExploreNoise ?? 2.2;
+    this.motorTonic = config.motorTonic ?? 5.8;
+    this.motorCoupling = config.motorCoupling ?? 24.0;
+    this.motorWeightBudget = config.motorWeightBudget ?? 5.5;
+    this.sensoryGain = config.sensoryGain ?? 48.0;
 
     this.px = new Float32Array(this.N);
     this.py = new Float32Array(this.N);
@@ -483,7 +503,7 @@ export class ReservoirBrain implements EmbodiedBrain {
         }
       } else {
         if (sumRec > 0) {
-          const g = 5.5 / sumRec;
+          const g = this.motorWeightBudget / sumRec;
           for (const syn of this.inc[i]) {
             syn.weight *= g;
           }
@@ -639,7 +659,7 @@ export class ReservoirBrain implements EmbodiedBrain {
     const totalNoiseLevel = Math.min(1.5, Math.max(envUnpred * this.fepBurstGain, this.fepNoiseBurst));
     const clarity = Math.max(0.25, 1.0 - totalNoiseLevel * 0.45);
 
-    const sGain = 48.0 * clarity;
+    const sGain = this.sensoryGain * clarity;
     this.injectPool('visualLeft', input.visualLeft * sGain);
     this.injectPool('visualRight', input.visualRight * sGain);
     this.injectPool('visualNear', input.visualNear * sGain);
@@ -685,12 +705,12 @@ export class ReservoirBrain implements EmbodiedBrain {
       const synapses = this.inc[i];
       for (let m = 0; m < synapses.length; m++) {
         const syn = synapses[m];
-        const coupling = syn.pre < V5_SENSORY_END ? 26.0 : isMotor ? 24.0 : 18.0;
+        const coupling = syn.pre < V5_SENSORY_END ? 26.0 : isMotor ? this.motorCoupling : 18.0;
         iSyn += syn.weight * this.smoothedActivity[syn.pre] * coupling;
         syn.age++;
       }
 
-      const tonic = isSensory ? 2.5 : isMotor ? 5.8 : 5.2;
+      const tonic = isSensory ? 2.5 : isMotor ? this.motorTonic : 5.2;
       const baseNoise = isMotor ? this.motorExploreNoise : isSensory ? 1.0 : 2.0;
       const fepNoise = totalNoiseLevel * (isMotor ? 4.2 : 5.5);
       const noise = this.rng.gauss() * (baseNoise + fepNoise);
@@ -920,6 +940,10 @@ export class ReservoirBrain implements EmbodiedBrain {
         reservoirPlasticity: this.reservoirPlasticity,
         fepBurstGain: this.fepBurstGain,
         motorExploreNoise: this.motorExploreNoise,
+        motorTonic: this.motorTonic,
+        motorCoupling: this.motorCoupling,
+        motorWeightBudget: this.motorWeightBudget,
+        sensoryGain: this.sensoryGain,
         px: Array.from(this.px),
         py: Array.from(this.py),
         pz: Array.from(this.pz),
@@ -1012,6 +1036,10 @@ export class ReservoirBrain implements EmbodiedBrain {
         reservoirPlasticity: data.genome.reservoirPlasticity,
         fepBurstGain: data.genome.fepBurstGain,
         motorExploreNoise: data.genome.motorExploreNoise,
+        motorTonic: data.genome.motorTonic,
+        motorCoupling: data.genome.motorCoupling,
+        motorWeightBudget: data.genome.motorWeightBudget,
+        sensoryGain: data.genome.sensoryGain,
       },
       true
     );
