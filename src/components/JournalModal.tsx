@@ -75,7 +75,7 @@ export function JournalModal({
       aria-modal="true"
       aria-labelledby="journal-title"
     >
-      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-[#271e35] border-4 border-[#120d1a] rounded-xl p-6 snes-bevel text-[#fbf6e8]">
+      <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-[#271e35] panel-gold rounded-xl p-6 snes-bevel text-[#fbf6e8]">
         <div className="flex items-center justify-between mb-5">
           <h2 id="journal-title" className="font-pixel text-lg text-[#ffd64d]">
             Meadow Journal
