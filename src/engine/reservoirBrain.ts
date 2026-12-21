@@ -23,6 +23,7 @@ import {
 } from './organoidBrain';
 import {
   SeededRng,
+  createEmptyPhysicalInput,
   type EmbodiedBrain,
   type EmbodiedMotorOutput,
   type PhysicalSensoryInput,
@@ -32,6 +33,8 @@ export interface ReservoirSynapse {
   pre: number;
   weight: number;
   eligibility: number;
+  /** Slow eligibility trace (~330 tick horizon) for episode-scale credit */
+  eligSlow: number;
   age: number;
 }
 
@@ -120,6 +123,9 @@ export interface ReservoirConfig {
   motorWeightBudget?: number;
   /** Sensory injection gain for visual/beacon/holding channels (default 48) */
   sensoryGain?: number;
+  /** Innate affective valence scale (default 1.0) — how strongly pain/food/
+   *  novelty carry born-in hedonic weight before any learning. */
+  innateValence?: number;
 }
 
 /**
@@ -143,6 +149,7 @@ export interface SerializedReservoirBrain {
     motorCoupling: number;
     motorWeightBudget: number;
     sensoryGain: number;
+    innateValence: number;
     px: number[];
     py: number[];
     pz: number[];
@@ -158,6 +165,7 @@ export interface SerializedReservoirBrain {
   learned: {
     weights: number[][];
     eligibility: number[][];
+    eligSlow?: number[][];
     age: number[][];
     modulatorBar: number;
     epPreMean: number[];
@@ -228,6 +236,7 @@ export class ReservoirBrain implements EmbodiedBrain {
   readonly motorCoupling: number;
   readonly motorWeightBudget: number;
   readonly sensoryGain: number;
+  readonly innateValence: number;
 
   stepCount = 0;
 
@@ -291,6 +300,7 @@ export class ReservoirBrain implements EmbodiedBrain {
     this.motorCoupling = config.motorCoupling ?? 24.0;
     this.motorWeightBudget = config.motorWeightBudget ?? 5.5;
     this.sensoryGain = config.sensoryGain ?? 48.0;
+    this.innateValence = config.innateValence ?? 1.0;
 
     this.px = new Float32Array(this.N);
     this.py = new Float32Array(this.N);
@@ -419,7 +429,7 @@ export class ReservoirBrain implements EmbodiedBrain {
         const p = Math.exp(-d2 / 0.28) * 0.85 + 0.02;
         if (rng.next() < p) {
           const w = (0.25 + rng.next() * 0.75) * (0.4 + 0.6 * Math.exp(-d2 / 0.35));
-          this.inc[r].push({ pre: s, weight: w, eligibility: 0, age: 0 });
+          this.inc[r].push({ pre: s, weight: w, eligibility: 0, eligSlow: 0, age: 0 });
         }
       }
     }
@@ -450,6 +460,7 @@ export class ReservoirBrain implements EmbodiedBrain {
             pre,
             weight: mag * this.types[pre],
             eligibility: 0,
+            eligSlow: 0,
             age: 0,
           });
           count++;
@@ -472,6 +483,7 @@ export class ReservoirBrain implements EmbodiedBrain {
           pre: r,
           weight: mag * this.types[r],
           eligibility: 0,
+          eligSlow: 0,
           age: 0,
         });
       }
@@ -537,18 +549,24 @@ export class ReservoirBrain implements EmbodiedBrain {
             : syn.pre < V5_SENSORY_END
               ? this.W_max_sens
               : this.W_max_res;
-          const dw = lr * effective * syn.eligibility;
+          const dw = lr * effective * (syn.eligibility + 0.45 * syn.eligSlow);
           if (this.types[syn.pre] > 0) {
             syn.weight = Math.max(0.001, Math.min(maxW, syn.weight + dw));
           } else {
             syn.weight = Math.min(-0.001, Math.max(-maxW, syn.weight + dw));
           }
-          if (clearEligibility) syn.eligibility = 0;
+          if (clearEligibility) {
+            syn.eligibility = 0;
+            syn.eligSlow = 0;
+          }
         }
       }
     } else if (clearEligibility) {
       for (let i = V5_SENSORY_END; i < this.N; i++) {
-        for (const syn of this.inc[i]) syn.eligibility = 0;
+        for (const syn of this.inc[i]) {
+          syn.eligibility = 0;
+          syn.eligSlow = 0;
+        }
       }
     }
 
@@ -684,9 +702,33 @@ export class ReservoirBrain implements EmbodiedBrain {
     this.injectPool('energy', input.energy * 18.0);
     this.injectPool('fatigue', input.fatigue * 28.0);
 
+    // Natal-phase efference drive (motor babbling); zero in normal play.
+    if (input.motorBabble) {
+      this.injectPool('mTurnLeft', input.motorBabble.turnLeft * 30);
+      this.injectPool('mTurnRight', input.motorBabble.turnRight * 30);
+      this.injectPool('mForward', input.motorBabble.forward * 30);
+      this.injectPool('mGrab', input.motorBabble.grab * 30);
+      this.injectPool('mDrop', input.motorBabble.drop * 30);
+    }
+
     this.modulator *= 0.88;
     this.modulatorBar = this.modulatorBar * 0.985 + this.modulator * 0.015;
     this.fepNoiseBurst *= 0.92;
+
+    // Innate affective valence (amygdala-analog): the brain is BORN knowing
+    // pain is bad, food scent is good, looming/new things are suspicious.
+    // This only shapes what gets reinforced — the motor policy still learns.
+    if (learningEnabled && this.innateValence !== 0) {
+      const valence =
+        this.innateValence *
+        (input.scentIntensity * 0.006 +
+          input.soundChime * 0.003 -
+          input.pain * 0.06 -
+          input.startle * 0.03 -
+          input.motionClosing * 0.012 -
+          envUnpred * 0.008);
+      if (Math.abs(valence) > 0.0008) this.applyFeedback(valence, input.pain > 0.6);
+    }
 
     let activeCount = 0;
     let resActiveCount = 0;
@@ -761,8 +803,11 @@ export class ReservoirBrain implements EmbodiedBrain {
           const preAct = this.smoothedActivity[syn.pre];
           const contrib = preAct * postFluct * (isMotor ? 3.5 : 1.4);
           syn.eligibility = syn.eligibility * decay + contrib;
+          syn.eligSlow = syn.eligSlow * 0.996 + contrib; // ~330-tick horizon
           if (syn.eligibility > 2.5) syn.eligibility = 2.5;
           if (syn.eligibility < -2.5) syn.eligibility = -2.5;
+          if (syn.eligSlow > 2.5) syn.eligSlow = 2.5;
+          if (syn.eligSlow < -2.5) syn.eligSlow = -2.5;
         }
       }
     }
@@ -910,6 +955,54 @@ export class ReservoirBrain implements EmbodiedBrain {
     };
   }
 
+  /**
+   * Pre-behavioral development (retinal-wave / motor-babbling analog).
+   *
+   * Runs T ticks where a salient stimulus drifts slowly across the visual
+   * field while motor pools twitch randomly. A weak proto-orienting prior
+   * (superior-colliculus analog — real animals are born orienting TOWARD
+   * salience) biases babble toward the stimulus side, so reward-free
+   * correlational plasticity pre-wires a rough sensor→motor map.
+   *
+   * Judgment call, stated plainly: the babble/stimulus correlation is a
+   * developmental prior, not a designer wiring diagram — STDP chooses which
+   * synapses grow, and experience can override the result. Deterministic
+   * per seed: different seeds get different babble streams = congenital
+   * individuality (visible as benchDiode BIAS at birth).
+   */
+  natalDevelopment(ticks = 2400): void {
+    let drift = this.rng.next() * Math.PI * 2;
+    for (let t = 0; t < ticks; t++) {
+      drift += (this.rng.next() - 0.5) * 0.09;
+      const stim = Math.sin(drift); // -1 (left) .. +1 (right)
+
+      // Motor babble: sparse random twitches, biased toward the stimulus side
+      // (proto-orienting prior). Same-side pairing teaches approach-signed
+      // sensorimotor structure, not the optomotor (stabilizing) reflex.
+      const pL = 0.05 + Math.max(0, -stim) * 0.06;
+      const pR = 0.05 + Math.max(0, stim) * 0.06;
+      const bL = this.rng.next() < pL ? 0.3 + this.rng.next() * 0.7 : 0;
+      const bR = this.rng.next() < pR ? 0.3 + this.rng.next() * 0.7 : 0;
+      const bF = this.rng.next() < 0.08 ? 0.3 + this.rng.next() * 0.7 : 0;
+      const bG = this.rng.next() < 0.03 ? 0.3 + this.rng.next() * 0.7 : 0;
+      const bD = this.rng.next() < 0.03 ? 0.3 + this.rng.next() * 0.7 : 0;
+
+      const input: PhysicalSensoryInput = {
+        ...createEmptyPhysicalInput(),
+        visualLeft: Math.max(0, -stim) * 0.8,
+        visualRight: Math.max(0, stim) * 0.8,
+        visualNear: bF * 0.4, // forward twitch makes the world loom slightly
+        holding: bG * 0.6,
+        beaconNear: bD * 0.5,
+        motorBabble: { turnLeft: bL, turnRight: bR, forward: bF, grab: bG, drop: bD },
+      };
+      this.stepPhysical(input, true);
+      // Development is permissive: a tiny positive signal consolidates
+      // whatever correlations the babble+stimulus produced.
+      this.applyFeedback(0.03);
+    }
+  }
+
   checkDaleViolations(): number {
     let v = 0;
     for (let i = 0; i < this.N; i++) {
@@ -944,6 +1037,7 @@ export class ReservoirBrain implements EmbodiedBrain {
         motorCoupling: this.motorCoupling,
         motorWeightBudget: this.motorWeightBudget,
         sensoryGain: this.sensoryGain,
+        innateValence: this.innateValence,
         px: Array.from(this.px),
         py: Array.from(this.py),
         pz: Array.from(this.pz),
@@ -958,6 +1052,7 @@ export class ReservoirBrain implements EmbodiedBrain {
       learned: {
         weights: this.inc.map((list) => list.map((s) => s.weight)),
         eligibility: this.inc.map((list) => list.map((s) => s.eligibility)),
+        eligSlow: this.inc.map((list) => list.map((s) => s.eligSlow)),
         age: this.inc.map((list) => list.map((s) => s.age)),
         modulatorBar: this.modulatorBar,
         epPreMean: Array.from(this.epPreMean),
@@ -1001,6 +1096,7 @@ export class ReservoirBrain implements EmbodiedBrain {
         pre,
         weight: data.learned.weights[i][k],
         eligibility: data.learned.eligibility[i][k],
+        eligSlow: data.learned.eligSlow?.[i]?.[k] ?? 0,
         age: data.learned.age[i][k],
       }))
     );
@@ -1040,6 +1136,7 @@ export class ReservoirBrain implements EmbodiedBrain {
         motorCoupling: data.genome.motorCoupling,
         motorWeightBudget: data.genome.motorWeightBudget,
         sensoryGain: data.genome.sensoryGain,
+        innateValence: data.genome.innateValence,
       },
       true
     );

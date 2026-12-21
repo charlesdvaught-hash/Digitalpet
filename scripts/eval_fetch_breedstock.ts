@@ -197,6 +197,7 @@ function mutate(genome: SerializedReservoirBrain, childRngState: number, rng: Se
     }
     // Eligibility/age reset for the new lifetime
     child.learned.eligibility[i].fill(0);
+    child.learned.eligSlow?.[i]?.fill(0);
     child.learned.age[i].fill(0);
   }
   return child;

@@ -24,9 +24,10 @@ const EMPTY_INPUT: SensoryInput = {
   treatLeft: 0, treatRight: 0, fepUnpredictability: 0,
 };
 
-function runFetch(cfg: ReservoirConfig & { episodeEH?: boolean }, throwSeed: number, numThrows = 18) {
-  const { episodeEH, ...brainCfg } = cfg;
+function runFetch(cfg: ReservoirConfig & { episodeEH?: boolean; natal?: number }, throwSeed: number, numThrows = 18) {
+  const { episodeEH, natal, ...brainCfg } = cfg;
   const brain = new ReservoirBrain(brainCfg);
+  if (natal) brain.natalDevelopment(natal);
   const diodePre = brain.benchDiode(240);
   let x = PEN_WIDTH / 2 - 20, y = PEN_HEIGHT / 2 - 10, heading = 0.4;
   let holding = false, grabCooldown = 0;
@@ -131,17 +132,16 @@ function runFetch(cfg: ReservoirConfig & { episodeEH?: boolean }, throwSeed: num
 
 const seeds = [101, 202];
 
-const configs: Array<{ label: string; cfg: ReservoirConfig & { episodeEH?: boolean } }> = [
+const configs: Array<{ label: string; cfg: ReservoirConfig & { episodeEH?: boolean; natal?: number } }> = [
   { label: 'default (control)', cfg: {} },
-  { label: 'tonic=9', cfg: { motorTonic: 9 } },
-  { label: 'tonic=11', cfg: { motorTonic: 11 } },
-  { label: 'tonic=13', cfg: { motorTonic: 13 } },
-  { label: 'tonic=11 coup=30', cfg: { motorTonic: 11, motorCoupling: 30 } },
-  { label: 'tonic=11 budget=10', cfg: { motorTonic: 11, motorWeightBudget: 10 } },
-  { label: 'tonic=11 epEH', cfg: { motorTonic: 11, episodeEH: true } },
-  { label: 'tonic=9 epEH', cfg: { motorTonic: 9, episodeEH: true } },
-  { label: 'epEH only', cfg: { episodeEH: true } },
-  { label: 'tonic=11 epEH rolr=0.25', cfg: { motorTonic: 11, episodeEH: true, readoutLearningRate: 0.25 } },
+  { label: 'natal=2400', cfg: { natal: 2400 } },
+  { label: 'natal=4000', cfg: { natal: 4000 } },
+  { label: 'tonic=11 (re-run)', cfg: { motorTonic: 11 } },
+  { label: 'natal2400 + tonic=11', cfg: { natal: 2400, motorTonic: 11 } },
+  { label: 'natal4000 + tonic=11', cfg: { natal: 4000, motorTonic: 11 } },
+  { label: 'natal2400 + tonic=11 + epEH', cfg: { natal: 2400, motorTonic: 11, episodeEH: true } },
+  { label: 'natal2400 + tonic=13', cfg: { natal: 2400, motorTonic: 13 } },
+  { label: 'natal2400 + tonic=11 + rolr=0.25', cfg: { natal: 2400, motorTonic: 11, readoutLearningRate: 0.25 } },
 ];
 
 for (const { label, cfg } of configs) {
