@@ -191,7 +191,12 @@ class BriarPatch {
   blocked = false;
   coachingTicks = 0;
 
-  constructor(readonly x: number, readonly y: number) {}
+  constructor(public x: number, public y: number) {}
+
+  moveTo(x: number, y: number): void {
+    this.x = Math.max(PEN_BOUNDS.left + BRIAR_RADIUS, Math.min(PEN_BOUNDS.right - BRIAR_RADIUS, x));
+    this.y = Math.max(PEN_BOUNDS.top + BRIAR_RADIUS, Math.min(PEN_BOUNDS.bottom - BRIAR_RADIUS, y));
+  }
 
   // A carry into the patch must never count as the pet's own contact.
   interrupt(pet: CreatureState): void {
@@ -239,13 +244,15 @@ export class PlaypenWorld {
   briar: BriarPatch | null = null;
 
   placeBriar(x: number, y: number): void {
-    const patch = new BriarPatch(
-      Math.max(PEN_BOUNDS.left + BRIAR_RADIUS, Math.min(PEN_BOUNDS.right - BRIAR_RADIUS, x)),
-      Math.max(PEN_BOUNDS.top + BRIAR_RADIUS, Math.min(PEN_BOUNDS.bottom - BRIAR_RADIUS, y))
-    );
+    const patch = new BriarPatch(x, y);
+    patch.moveTo(x, y);
     patch.interrupt(this.creature);
     this.briar = patch;
     this.emitAudio('rustle');
+  }
+
+  moveBriar(x: number, y: number): void {
+    this.briar?.moveTo(x, y);
   }
 
   warnBriar(): void {

@@ -8,6 +8,7 @@ interface Press {
   tool: ActiveTool;
   onPet: boolean;
   carrying: boolean;
+  dragBriar: boolean;
   timer?: ReturnType<typeof setTimeout>;
 }
 
@@ -29,7 +30,7 @@ export class YardInput {
     if (this.press) return;
     const pet = this.world.creature;
     const onPet = Math.hypot(x - pet.x, y - pet.y) < 24;
-    const press: Press = { pointerId, x, y, tool, onPet, carrying: false };
+    const press: Press = { pointerId, x, y, tool, onPet, carrying: false, dragBriar: tool === 'briar' && !onPet };
     this.press = press;
     if (onPet) {
       press.timer = setTimeout(() => this.pickUp(press), 160);
@@ -64,6 +65,10 @@ export class YardInput {
 
   move(x: number, y: number): void {
     const press = this.press;
+    if (press?.dragBriar) {
+      this.world.moveBriar(x, y);
+      return;
+    }
     if (!press?.onPet) return;
     if (!press.carrying && Math.hypot(x - press.x, y - press.y) >= 4) {
       this.pickUp(press);

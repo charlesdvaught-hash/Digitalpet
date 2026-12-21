@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { OrganoidBrain } from '../src/engine/organoidBrain.ts';
-import { PlaypenWorld } from '../src/engine/playpenWorld.ts';
+import { BRIAR_RADIUS, PEN_BOUNDS, PlaypenWorld } from '../src/engine/playpenWorld.ts';
 import { YardInput } from '../src/game/yardInput.ts';
 import { practiceWarnings, probeBriar } from './briarTrials.ts';
 
@@ -63,6 +63,23 @@ test('the learned cue has no effect on a throw in a clear meadow', () => {
   assert.deepEqual(trained.creature, baseline.creature);
   assert.deepEqual(trained.ball, baseline.ball);
   assert.deepEqual(trained.shaper.serialize(), baseline.shaper.serialize());
+});
+
+test('dragging a planted patch moves it smoothly and clamps it inside the fence', () => {
+  const world = new PlaypenWorld({ seed: 17 });
+  const input = new YardInput(world, () => {});
+  const { x, y } = world.creature;
+  input.begin(1, x + 120, y, 'briar');
+  input.move(x + 60, y + 10);
+  const patch = world.briar;
+  assert.ok(patch);
+  assert.equal(patch.x, x + 60);
+  assert.equal(patch.y, y + 10);
+  input.move(PEN_BOUNDS.left - 100, PEN_BOUNDS.bottom + 100);
+  assert.equal(patch.x, PEN_BOUNDS.left + BRIAR_RADIUS);
+  assert.equal(patch.y, PEN_BOUNDS.bottom - BRIAR_RADIUS);
+  input.release(PEN_BOUNDS.left - 100, PEN_BOUNDS.bottom + 100);
+  assert.deepEqual(world.consumeAudioEvents(), ['rustle']);
 });
 
 test('a brush teaches once, while a carry and frozen learning teach nothing', () => {
