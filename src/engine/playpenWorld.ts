@@ -158,7 +158,9 @@ export type WorldAudioEvent =
   | 'grab'
   | 'throw'
   | 'fetch_complete'
-  | 'rustle';
+  | 'rustle'
+  | 'wiggle'
+  | 'lunge';
 
 export interface SerializedWorld {
   version: number;
@@ -660,6 +662,7 @@ export class PlaypenWorld {
           this.lungeBoostTimer = 16;
           this.creature.vz = Math.max(this.creature.vz, 1.1);
           this.spawnParticles(this.creature.x, this.creature.y + 3, '#fff0b3', 4, 0.9);
+          this.emitAudio('lunge');
         }
       }
     }
@@ -1048,6 +1051,7 @@ export class PlaypenWorld {
         this.creature.animTimer = Math.round(10 + sk.towardsTarget.preDashTwirl * 10);
         this.twirlCooldown = 160;
         this.brain.skillDriver.recordUsage('twirl', 0.55);
+        this.emitAudio('wiggle');
       } else if (
         !ballRecent &&
         !this.creature.holdingBall &&
@@ -1103,6 +1107,7 @@ export class PlaypenWorld {
     // Locomotion driven natively by Organoid motor pools + SkillSkeleton personal style
     if (this.creature.grabbedByHand) {
       this.creature.speed = 0;
+      if (this.tick % 22 === 4) this.emitAudio('wiggle');
     } else if (this.creature.victorySpinTimer > 0) {
       this.creature.heading += 0.25;
       this.creature.speed = 0.2;
